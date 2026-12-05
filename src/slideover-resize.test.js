@@ -17,6 +17,10 @@ describe('native slideover resizing',()=>{
   const original=window.innerWidth;vi.stubGlobal('innerWidth',320);window.dispatchEvent(new Event('resize'));expect(parseFloat(p.element.style.width)).toBe(320);
   vi.stubGlobal('innerWidth',original);window.dispatchEvent(new Event('resize'));expect(parseFloat(p.element.style.width)).toBe(wanted);vi.unstubAllGlobals();
  });
+ it('overrides fixed host theme limits while resizing and releases owned bounds on destroy',()=>{
+  const p=make(),h=p.element.querySelector('.dm-slideover-resize-handle');const theme=document.createElement('style');theme.textContent='.dm-slideover{min-width:576px!important;max-width:640px!important}';document.head.append(theme);
+  press(h,'Home');expect(getComputedStyle(p.element).minWidth).toBe('280px');expect(p.element.style.width).toBe('280px');p.destroy();expect(p.element.style.minWidth).toBe('');expect(p.element.style.maxWidth).toBe('');theme.remove();
+ });
  it('remembers sizes between instances and supports opt-out',()=>{
   const resizeKey='native-size-test-'+serial++,first=make({resizeKey});press(first.element.querySelector('.dm-slideover-resize-handle'),'ArrowLeft');const size=first.element.style.width;first.destroy();
   const next=make({resizeKey});expect(next.element.style.width).toBe(size);expect(make({resizable:false}).element.querySelector('.dm-slideover-resize-handle')).toBeNull();
