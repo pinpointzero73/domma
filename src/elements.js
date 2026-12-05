@@ -5,6 +5,7 @@
  * Note: ThemeRoller, QuickRoller, and Editor are in the separate tools bundle (domma-tools.min.js)
  */
 
+import {attachSlideoverResize} from './slideover-resize.js';
 import Component, {instanceOf, register, unregister} from './component.js';
 import TreeView from './treeview.js';
 import ContextMenu from './context-menu.js';
@@ -7788,6 +7789,10 @@ class Pillbox extends Component {
  * @typedef {object} SlideoverOptions
  * @property {'left'|'right'|'top'|'bottom'} [position='right'] - Edge it slides from
  * @property {SlideoverSize|string} [size='lg'] - A preset (sm 25%, md 50%, lg 75%, xl 90%, full), a customSizes key, or a CSS length ('400px', '60%', '30rem')
+ * @property {boolean} [resizable=true] - Drag or keyboard-resize from the inner edge
+ * @property {string} [resizeKey] - Stable storage key for a preferred width/height
+ * @property {number} [minResizeSize] - Minimum pixels (280 width, 160 height), bounded by viewport
+ * @property {number} [maxResizeSize] - Maximum pixels, bounded by viewport
  * @property {boolean} [backdrop=true]
  * @property {boolean} [backdropClose=true] - A backdrop click closes it
  * @property {boolean} [keyboard=true] - Esc closes it (with closeOnEscape)
@@ -7850,6 +7855,10 @@ class Slideover extends Component {
     static defaults = {
         position: 'right',
         size: 'lg',
+        resizable: true,
+        resizeKey: '',
+        minResizeSize: null,
+        maxResizeSize: null,
         backdrop: true,
         backdropClose: true,
         keyboard: true,
@@ -7895,6 +7904,7 @@ class Slideover extends Component {
 
         this._setupElement();
         this._bindEvents();
+        this._resize = attachSlideoverResize(this.element,()=>this.options);
     }
 
     _setupElement() {
@@ -8126,6 +8136,7 @@ class Slideover extends Component {
 
         // Show slideover
         el.style.display = 'flex';
+        this._resize?.apply();
 
         // Apply open position with animation
         const openPos = this._getOpenPosition();
@@ -8289,6 +8300,7 @@ class Slideover extends Component {
 
         // Let go of focus first, so focus an onClose handler places is not pulled back.
         this._stopTrap();
+        this._resize?.cancel();
 
         // Call onClose callback
         this._fire('close', this);
@@ -8408,8 +8420,10 @@ class Slideover extends Component {
      * @returns {this}
      */
     setSize(size) {
+        this._resize?.clear();
         this.options.size = size;
         this._applySize();
+        if(this._isOpen)this._resize?.apply();
         return this;
     }
 
@@ -8418,9 +8432,12 @@ class Slideover extends Component {
      * @returns {this}
      */
     setPosition(position) {
+        this._resize?.destroy();
         this.options.position = position;
         this.element.style.boxShadow = this._getBoxShadow();
         this._applyPosition();
+        this._resize=attachSlideoverResize(this.element,()=>this.options);
+        if(this._isOpen)this._resize?.apply();
         return this;
     }
 
@@ -8428,6 +8445,8 @@ class Slideover extends Component {
      * @returns {void}
      */
     destroy() {
+        this._resize?.destroy();
+        this._resize=null;
         this._forcedClose();
 
         // Remove backdrop
@@ -11636,6 +11655,10 @@ elements.listGroup.all = (selector, options = {}) => {
     const result = elements.listGroup(selector, options);
     return result ? result.all() : [];
 };
+
+// Native resizing supersedes the legacy CMS factory wrapper.
+elements.slideover.resizable = true;
+elements.slideover.__dmResizable = true;
 
 // Export component classes for direct access to static methods
 export {DesktopNotification, TreeView, ContextMenu, Sortable, InputGroup};
