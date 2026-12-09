@@ -36,8 +36,17 @@ describe('router - address changes during a route change', () => {
 
     it('lands on the last of several changes, skipping the ones in between', async () => {
         const R = makeRouter();
+        // Hold /a's render open until all three changes are in. Timing alone
+        // (3 ms ticks inside a 20 ms render) failed on a loaded machine.
+        let release;
+        const render = R._renderView;
+        R._renderView = async function (view) {
+            if (view === 'a') await new Promise(r => { release = r; });
+            return render.call(this, view);
+        };
         const first = R._handleRouteChange();
         for (const h of ['#/b', '#/c', '#/d']) { await tick(3); window.location.hash = h; R._handleRouteChange(); }
+        release();
         await first;
         expect(R.rendered).toEqual(['a', 'd']);
     });
