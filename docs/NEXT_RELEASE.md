@@ -22,6 +22,10 @@ All filters, and an optional Follow system choice.
     `select`, `setOptions` and `destroy`, with `beforeselect`, `select`, `change` and the other
     component events.
 
+🔁 **domma-reactive 1.3.3**
+
+*   Domma is now built against domma-reactive 1.3.3 - see [its release notes](https://github.com/pinpointzero73/domma-reactive/blob/v1.3.3/CHANGELOG.md).
+
 <!-- website -->
 
 <p>New <code>E.themePicker()</code>: the standard appearance picker with palette previews, Light/Dark/All filters, optional Follow system and saved choices.</p>
