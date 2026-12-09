@@ -1,82 +1,3 @@
-export { themeEngine as theme };
-export default themeEngine;
-/**
- * Light/dark mode - the final segment of a standard theme name.
- */
-export type ThemeMode = "light" | "dark";
-/**
- * Colour base of a theme (the name before the final segment), as listed by `listBases()`
- * (`core` is the base of `core-light`).
- */
-export type ThemeVariant = "ocean" | "forest" | "sunset" | "royal" | "lemon" | "silver" | "charcoal" | "christmas" | "unicorn" | "dreamy" | "grayve" | "mint" | "wedding" | "core" | "corporate" | "admin-smooth" | "admin-sharp" | "admin-slate" | "admin-atelier";
-/**
- * Standalone Admin family (no light/dark) - finish-accent full names.
- */
-export type AdminTheme = "admin-smooth-steel" | "admin-smooth-indigo" | "admin-smooth-teal" | "admin-sharp-steel" | "admin-sharp-indigo" | "admin-sharp-teal" | "admin-slate-steel" | "admin-slate-indigo" | "admin-slate-teal";
-/**
- * A full theme name, e.g. 'ocean-dark' or 'admin-sharp-steel'.
- */
-export type ThemeName = `${"ocean" | "forest" | "sunset" | "royal" | "lemon" | "silver" | "charcoal" | "christmas" | "unicorn" | "dreamy" | "grayve" | "mint" | "wedding" | "corporate" | "admin-atelier"}-${ThemeMode}` | "core-light" | AdminTheme;
-/**
- * What `getConfig()` returns.
- */
-export type ThemeConfig = {
-    /**
-     * Current full theme name
-     */
-    theme: ThemeName;
-    /**
-     * Colour base (see `getBase()`)
-     */
-    base: ThemeVariant;
-    /**
-     * Final segment (see `getMode()`)
-     */
-    mode: ThemeMode | "steel" | "indigo" | "teal";
-    /**
-     * Whether the system preference is followed
-     */
-    autoDetect: boolean;
-    /**
-     * Whether the choice is saved to localStorage (undefined before init)
-     */
-    persist: boolean | undefined;
-    /**
-     * Whether theming is disabled
-     */
-    disabled: boolean;
-};
-/**
- * Called with the previous and the new theme name when the theme changes.
- */
-export type ThemeChangeCallback = (oldTheme: ThemeName, newTheme: ThemeName) => void;
-/**
- * Options for `init()`.
- */
-export type ThemeOptions = {
-    /**
-     * Initial theme (e.g., 'ocean-dark', 'forest-light')
-     */
-    theme?: ThemeName | undefined;
-    /**
-     * Respect system preference (maps to light/dark variants)
-     */
-    autoDetect?: boolean | undefined;
-    /**
-     * Save to localStorage
-     */
-    persist?: boolean | undefined;
-    /**
-     * Disable theming entirely (no classes applied)
-     */
-    disabled?: boolean | undefined;
-    /**
-     * Target element
-     */
-    target?: string | HTMLElement | undefined;
-};
-export type Theme = ThemeEngine;
-declare const themeEngine: ThemeEngine;
 /**
  * Light/dark mode - the final segment of a standard theme name.
  * @typedef {'light'|'dark'} ThemeMode
@@ -121,7 +42,7 @@ declare const themeEngine: ThemeEngine;
  * @property {HTMLElement|string} [target=document.body] Target element
  */
 /** @typedef {ThemeEngine} Theme */
-declare class ThemeEngine {
+export class ThemeEngine {
     _theme: string;
     _listeners: any[];
     _target: HTMLElement | Element | null;
@@ -260,3 +181,82 @@ declare class ThemeEngine {
      */
     destroy(): void;
 }
+export { themeEngine as theme };
+export default themeEngine;
+/**
+ * Light/dark mode - the final segment of a standard theme name.
+ */
+export type ThemeMode = "light" | "dark";
+/**
+ * Colour base of a theme (the name before the final segment), as listed by `listBases()`
+ * (`core` is the base of `core-light`).
+ */
+export type ThemeVariant = "ocean" | "forest" | "sunset" | "royal" | "lemon" | "silver" | "charcoal" | "christmas" | "unicorn" | "dreamy" | "grayve" | "mint" | "wedding" | "core" | "corporate" | "admin-smooth" | "admin-sharp" | "admin-slate" | "admin-atelier";
+/**
+ * Standalone Admin family (no light/dark) - finish-accent full names.
+ */
+export type AdminTheme = "admin-smooth-steel" | "admin-smooth-indigo" | "admin-smooth-teal" | "admin-sharp-steel" | "admin-sharp-indigo" | "admin-sharp-teal" | "admin-slate-steel" | "admin-slate-indigo" | "admin-slate-teal";
+/**
+ * A full theme name, e.g. 'ocean-dark' or 'admin-sharp-steel'.
+ */
+export type ThemeName = `${"ocean" | "forest" | "sunset" | "royal" | "lemon" | "silver" | "charcoal" | "christmas" | "unicorn" | "dreamy" | "grayve" | "mint" | "wedding" | "corporate" | "admin-atelier"}-${ThemeMode}` | "core-light" | AdminTheme;
+/**
+ * What `getConfig()` returns.
+ */
+export type ThemeConfig = {
+    /**
+     * Current full theme name
+     */
+    theme: ThemeName;
+    /**
+     * Colour base (see `getBase()`)
+     */
+    base: ThemeVariant;
+    /**
+     * Final segment (see `getMode()`)
+     */
+    mode: ThemeMode | "steel" | "indigo" | "teal";
+    /**
+     * Whether the system preference is followed
+     */
+    autoDetect: boolean;
+    /**
+     * Whether the choice is saved to localStorage (undefined before init)
+     */
+    persist: boolean | undefined;
+    /**
+     * Whether theming is disabled
+     */
+    disabled: boolean;
+};
+/**
+ * Called with the previous and the new theme name when the theme changes.
+ */
+export type ThemeChangeCallback = (oldTheme: ThemeName, newTheme: ThemeName) => void;
+/**
+ * Options for `init()`.
+ */
+export type ThemeOptions = {
+    /**
+     * Initial theme (e.g., 'ocean-dark', 'forest-light')
+     */
+    theme?: ThemeName | undefined;
+    /**
+     * Respect system preference (maps to light/dark variants)
+     */
+    autoDetect?: boolean | undefined;
+    /**
+     * Save to localStorage
+     */
+    persist?: boolean | undefined;
+    /**
+     * Disable theming entirely (no classes applied)
+     */
+    disabled?: boolean | undefined;
+    /**
+     * Target element
+     */
+    target?: string | HTMLElement | undefined;
+};
+export type Theme = ThemeEngine;
+declare const themeEngine: ThemeEngine;

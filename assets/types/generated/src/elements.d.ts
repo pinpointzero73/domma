@@ -171,6 +171,8 @@
  * @property {(selector: string|HTMLElement, options?: SignatureOptions) => SignatureInstance} signature - Create a Signature capture pad
  * @property {import('./components/focus-trap.js').FocusTrapFactory} focusTrap
  *   Keep Tab and focus inside containers while active (null when nothing matched); `.tabbables()`, `.top()`
+ * @property {(target: import('./components/shared.js').ComponentTarget, options?: import('./components/theme-picker.js').ThemePickerOptions) => import('./components/theme-picker.js').ThemePickerInstance|null} themePicker
+ *   Palette preview dialog with paired light/dark themes
  * @property {import('./components/command-palette.js').CommandPaletteFactory} commandPalette
  *   A Cmd/Ctrl+K command palette (builds its own overlay); `.formatShortcut`, `.fuzzyMatch`, `.claims`
  * @property {(selector: import('./components/shared.js').ComponentTarget, options?: import('./components/split-pane.js').SplitPaneOptions) => import('./components/split-pane.js').SplitPaneInstance|null} splitPane
@@ -2152,6 +2154,10 @@ export type Elements = {
      *   Keep Tab and focus inside containers while active (null when nothing matched); `.tabbables()`, `.top()`
      */
     focusTrap: import("./components/focus-trap.js").FocusTrapFactory;
+    /**
+     *   Palette preview dialog with paired light/dark themes
+     */
+    themePicker: (target: import("./components/shared.js").ComponentTarget, options?: import("./components/theme-picker.js").ThemePickerOptions) => import("./components/theme-picker.js").ThemePickerInstance | null;
     /**
      *   A Cmd/Ctrl+K command palette (builds its own overlay); `.formatShortcut`, `.fuzzyMatch`, `.claims`
      */

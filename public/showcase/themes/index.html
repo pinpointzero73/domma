@@ -254,6 +254,14 @@
 </div>
 
 <main class="container pb-8">
+    <section class="preview-section" data-section="Appearance picker">
+        <h2>Appearance picker</h2>
+        <p>Preview palettes, switch between light and dark, or follow your system preference.</p>
+        <span id="appearance-picker-demo"></span>
+        <pre><code>E.themePicker('#appearance', {
+    system: {lightTheme: 'forest-light', darkTheme: 'forest-dark'}
+});</code></pre>
+    </section>
     <!-- Theme Selector -->
     <section class="preview-section" data-section="Theme Selector">
         <h2 class="themes-section-title">Choose a Theme</h2>
@@ -1383,6 +1391,10 @@ $(() => {
   });
 
   Domma.theme.init({ persist: true, autoDetect: false });
+  E.themePicker('#appearance-picker-demo', {
+    system: {lightTheme: 'forest-light', darkTheme: 'forest-dark'},
+    storageKey: 'showcase.appearance'
+  });
   updateActiveStates();
   renderPalette();
 

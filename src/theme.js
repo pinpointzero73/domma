@@ -89,7 +89,7 @@ const DEFAULT_THEME = 'charcoal-dark';
 
 /** @typedef {ThemeEngine} Theme */
 
-class ThemeEngine {
+export class ThemeEngine {
     constructor() {
         this._theme = DEFAULT_THEME; // Now stores full theme name like 'ocean-dark'
         this._listeners = [];

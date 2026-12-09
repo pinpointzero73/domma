@@ -189,6 +189,7 @@
     "sortable": "SortableOptions",
     "splitPane": "SplitPaneOptions",
     "tabs": "TabsOptions",
+    "themePicker": "ThemePickerOptions",
     "timer": "TimerOptions",
     "toast": "ToastOptions",
     "tooltip": "TooltipOptions",
@@ -5511,6 +5512,213 @@
         "kind": "function",
         "nullable": true,
         "doc": "Called when the active tab changes"
+      }
+    },
+    "ThemeEngine": {
+      "_theme": {
+        "kind": "string"
+      },
+      "_listeners": {
+        "kind": "array"
+      },
+      "_target": {
+        "kind": "object",
+        "nullable": true
+      },
+      "_initialised": {
+        "kind": "boolean"
+      },
+      "_systemMediaQuery": {
+        "kind": "object",
+        "nullable": true
+      },
+      "_autoDetect": {
+        "kind": "boolean"
+      },
+      "_disabled": {
+        "kind": "boolean"
+      },
+      "init": {
+        "kind": "function",
+        "doc": "Initialise the theme engine"
+      },
+      "_persist": {
+        "kind": "boolean"
+      },
+      "get": {
+        "kind": "function",
+        "doc": "Get the current theme (full name, e.g., 'ocean-dark')"
+      },
+      "getBase": {
+        "kind": "function",
+        "doc": "Get the theme base colour (everything before the final '-' segment).\nFor standard themes this is the colour name (e.g., 'ocean' from 'ocean-dark').\nFor Admin themes the base is the finish (e.g., 'admin-sharp' from 'admin-sharp-steel')."
+      },
+      "getMode": {
+        "kind": "function",
+        "doc": "Get the final '-' segment of the theme name.\nFor standard themes this is the light/dark mode (e.g., 'dark' from 'ocean-dark',\n'light' from 'forest-light'). Admin themes have no light/dark mode, so this\nreturns the accent name instead (e.g., 'steel', 'indigo', or 'teal')."
+      },
+      "isDark": {
+        "kind": "function",
+        "doc": "Check if dark mode is active"
+      },
+      "isLight": {
+        "kind": "function",
+        "doc": "Check if light mode is active"
+      },
+      "set": {
+        "kind": "function",
+        "doc": "Set the theme (e.g., 'ocean-dark', 'forest-light')"
+      },
+      "onChange": {
+        "kind": "function",
+        "doc": "Register a callback for theme changes"
+      },
+      "preview": {
+        "kind": "function",
+        "doc": "Preview a theme temporarily without saving"
+      },
+      "listThemes": {
+        "kind": "function",
+        "doc": "List all available themes"
+      },
+      "listBases": {
+        "kind": "function",
+        "doc": "List available colour bases (without mode suffix)"
+      },
+      "getConfig": {
+        "kind": "function",
+        "doc": "Get current theme configuration"
+      },
+      "_updateMetaThemeColor": {
+        "kind": "any",
+        "doc": "Update the meta theme-color for mobile browsers"
+      },
+      "isDisabled": {
+        "kind": "function",
+        "doc": "Check if theming is disabled"
+      },
+      "enable": {
+        "kind": "function",
+        "doc": "Enable theming (if previously disabled)"
+      },
+      "disable": {
+        "kind": "function",
+        "doc": "Disable theming (remove all theme classes)"
+      },
+      "_applyTheme": {
+        "kind": "any",
+        "doc": "Apply the current theme to the target element"
+      },
+      "_saveToStorage": {
+        "kind": "any",
+        "doc": "Save theme to localStorage"
+      },
+      "_loadFromStorage": {
+        "kind": "any",
+        "doc": "Load theme from localStorage with automatic migration from old format"
+      },
+      "_getSystemPreference": {
+        "kind": "any",
+        "doc": "Get system colour scheme preference"
+      },
+      "_setupSystemListener": {
+        "kind": "any",
+        "doc": "Setup listener for system preference changes"
+      },
+      "_notifyListeners": {
+        "kind": "any",
+        "doc": "Notify all registered listeners of theme change"
+      },
+      "destroy": {
+        "kind": "function",
+        "doc": "Cleanup and destroy the theme engine"
+      }
+    },
+    "ThemePickerOptions": {
+      "themes": {
+        "kind": "array",
+        "of": {
+          "kind": "string",
+          "kinds": [
+            "string",
+            "object"
+          ],
+          "type": "ThemePickerTheme"
+        },
+        "doc": "Allowed themes; defaults to the engine's list"
+      },
+      "themeManager": {
+        "kind": "object",
+        "type": "ThemeEngine",
+        "doc": "Defaults to Domma.theme"
+      },
+      "label": {
+        "kind": "string",
+        "doc": "Trigger label"
+      },
+      "title": {
+        "kind": "string",
+        "doc": "Dialog title"
+      },
+      "description": {
+        "kind": "string",
+        "doc": "Introduction"
+      },
+      "system": {
+        "kind": "object",
+        "nullable": true,
+        "doc": "Optional allowed pair for Follow system"
+      },
+      "storageKey": {
+        "kind": "string",
+        "nullable": true,
+        "doc": "Optional Domma Storage key when the engine has persistence disabled"
+      },
+      "onSelect": {
+        "kind": "function",
+        "doc": "Chosen preference, including System"
+      },
+      "onChange": {
+        "kind": "function",
+        "doc": "Applied theme and instance"
+      },
+      "onBeforeSelect": {
+        "kind": "function",
+        "doc": "Return false to cancel a choice"
+      },
+      "onBeforeOpen": {
+        "kind": "function",
+        "doc": "Return false to cancel opening"
+      },
+      "onOpen": {
+        "kind": "function",
+        "doc": "After opening"
+      },
+      "onBeforeClose": {
+        "kind": "function",
+        "doc": "Return false to cancel closing"
+      },
+      "onClose": {
+        "kind": "function",
+        "doc": "After closing"
+      }
+    },
+    "ThemePickerTheme": {
+      "id": {
+        "kind": "string",
+        "doc": "Registered theme name"
+      },
+      "label": {
+        "kind": "string",
+        "doc": "Human-readable name"
+      },
+      "from": {
+        "kind": "string",
+        "doc": "Primary swatch colour (defaults to the theme's CSS tokens)"
+      },
+      "to": {
+        "kind": "string",
+        "doc": "Secondary swatch colour"
       }
     },
     "TimerOptions": {

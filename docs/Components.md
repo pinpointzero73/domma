@@ -785,3 +785,48 @@ F.render('#form', {
 `formConfig.slider` is set. Slider values are numbers or `[low, high]`; dropzone values are `File[]` and `required`
 means at least one file.
 
+
+## Theme picker
+
+`E.themePicker(host, options)` creates the standard appearance control: a labelled dialog
+with palette previews, Light/Dark/All filters and optional Follow system. It uses
+`Domma.theme` and the loaded theme CSS rather than maintaining a separate palette list.
+Include `domma.css`, `elements.css` and the theme stylesheets you offer.
+
+```js
+const picker = E.themePicker('#appearance', {
+    themes: ['forest-light', 'forest-dark', 'ocean-light', 'ocean-dark'],
+    system: {lightTheme: 'forest-light', darkTheme: 'forest-dark'}
+});
+picker.open();
+picker.select('ocean-dark');
+picker.close();
+picker.destroy();
+```
+
+Omit `themes` to offer the engine's complete list. Entries may also be
+`{id, label, from, to}` objects for custom labels and swatch colours. Unknown and duplicate
+IDs are removed. An empty list disables the trigger. Light and Dark switch to the paired
+variant only if it is offered; All also exposes standalone admin presets. `system` is
+available only when both mapped themes are allowed. `select('system')` follows subsequent
+OS changes until an explicit palette is selected.
+
+Persistence normally belongs to `Domma.theme.init({persist: true})`. When the host deliberately
+disables engine persistence, an optional `storageKey` uses Domma Storage to save and restore
+choices, including System. Use the same key for controls sharing a preference. Selecting an
+explicit palette replaces a saved System preference. The footer distinguishes saved choices
+from choices applied only to the current page.
+
+The host may be a selector, element or Domma collection. Repeated factory calls reuse the
+instance; options can be updated with `setOptions()`. `open`, `close`, `toggle`, `isOpen`,
+`show`, `hide` and `isVisible` follow the component conventions. Events are `beforeopen`,
+`open`, `beforeclose`, `close`, `beforeselect`, `select` and `change`, available through `onX`, `.on()`
+and `dm:theme-picker:*`. Selection handlers receive `(themeId, instance)`; `change` reports
+the applied theme ID, including changes made elsewhere. `beforeselect` can cancel a choice.
+
+The native dialog and the shared Domma focus trap provide modal keyboard containment and Escape dismissal. Opening focuses
+the selected palette, closing returns focus to the trigger, and destruction unsubscribes from
+the engine and restores the host's original nodes. The panel stays within the viewport and
+becomes a bottom sheet on narrow screens. This component requires native HTML dialog support.
+
+DCM development previews: [desktop](images/theme-picker-desktop.png) and [mobile](images/theme-picker-mobile.png).
