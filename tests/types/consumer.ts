@@ -67,3 +67,10 @@ Domma.noConflict(true).version.toUpperCase();
 const options: DommaLoadOptions = {globals: 'safe', cloak: false};
 
 export {first, width, files, loadUser, label, later, off, chunks, greeting, same, short, options};
+
+const appearance = E.themePicker('#appearance', {
+    themes: ['forest-dark', {id: 'forest-light', label: 'Light'}],
+    system: {lightTheme: 'forest-light', darkTheme: 'forest-dark'},
+    onChange: (id, instance) => { id.toUpperCase(); instance.close(); }
+});
+appearance?.select('system').open().close();

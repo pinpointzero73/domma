@@ -22,6 +22,7 @@ import {loadOption} from './globals.js';
 import Card from './components/card.js';
 import Modal, {createModal, showModal} from './components/modal.js';
 import Tooltip, {tooltipsFor} from './components/tooltip.js';
+import ThemePicker from './components/theme-picker.js';
 import Badge, {NumberBadge} from './components/badge.js';
 import Loader from './components/loader.js';
 import BackToTop from './components/back-to-top.js';
@@ -10691,6 +10692,8 @@ class DatePicker extends Component {
  * @property {(selector: string|HTMLElement, options?: SignatureOptions) => SignatureInstance} signature - Create a Signature capture pad
  * @property {import('./components/focus-trap.js').FocusTrapFactory} focusTrap
  *   Keep Tab and focus inside containers while active (null when nothing matched); `.tabbables()`, `.top()`
+ * @property {(target: import('./components/shared.js').ComponentTarget, options?: import('./components/theme-picker.js').ThemePickerOptions) => import('./components/theme-picker.js').ThemePickerInstance|null} themePicker
+ *   Palette preview dialog with paired light/dark themes
  * @property {import('./components/command-palette.js').CommandPaletteFactory} commandPalette
  *   A Cmd/Ctrl+K command palette (builds its own overlay); `.formatShortcut`, `.fuzzyMatch`, `.claims`
  * @property {(selector: import('./components/shared.js').ComponentTarget, options?: import('./components/split-pane.js').SplitPaneOptions) => import('./components/split-pane.js').SplitPaneInstance|null} splitPane
@@ -10763,6 +10766,12 @@ export const elements = {
         const list = tooltipsFor(resolveAll(selector), options);
         for (const instance of list) this._instances.set(instance.element, instance);
         return firstOfMatches(list);
+    },
+
+    themePicker(target, options = {}) {
+        const el = resolveElement(target);
+        if (!el) return null;
+        return reuse(el, 'theme-picker', options) || new ThemePicker(el, options);
     },
 
     badge(selector, options = {}) {
