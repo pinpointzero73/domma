@@ -5106,6 +5106,22 @@
         "kind": "string",
         "doc": "A preset (sm 25%, md 50%, lg 75%, xl 90%, full), a customSizes key, or a CSS length ('400px', '60%', '30rem')"
       },
+      "resizable": {
+        "kind": "boolean",
+        "doc": "Drag or keyboard-resize from the inner edge"
+      },
+      "resizeKey": {
+        "kind": "string",
+        "doc": "Stable storage key for a preferred width/height"
+      },
+      "minResizeSize": {
+        "kind": "number",
+        "doc": "Minimum pixels (280 width, 160 height), bounded by viewport"
+      },
+      "maxResizeSize": {
+        "kind": "number",
+        "doc": "Maximum pixels, bounded by viewport"
+      },
       "backdrop": {
         "kind": "boolean"
       },

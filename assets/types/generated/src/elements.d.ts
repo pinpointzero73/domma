@@ -1454,6 +1454,22 @@ export type SlideoverOptions = {
      * - A preset (sm 25%, md 50%, lg 75%, xl 90%, full), a customSizes key, or a CSS length ('400px', '60%', '30rem')
      */
     size?: string | undefined;
+    /**
+     * - Drag or keyboard-resize from the inner edge
+     */
+    resizable?: boolean | undefined;
+    /**
+     * - Stable storage key for a preferred width/height
+     */
+    resizeKey?: string | undefined;
+    /**
+     * - Minimum pixels (280 width, 160 height), bounded by viewport
+     */
+    minResizeSize?: number | undefined;
+    /**
+     * - Maximum pixels, bounded by viewport
+     */
+    maxResizeSize?: number | undefined;
     backdrop?: boolean | undefined;
     /**
      * - A backdrop click closes it
@@ -4295,6 +4311,10 @@ declare class Pillbox extends Component {
  * @typedef {object} SlideoverOptions
  * @property {'left'|'right'|'top'|'bottom'} [position='right'] - Edge it slides from
  * @property {SlideoverSize|string} [size='lg'] - A preset (sm 25%, md 50%, lg 75%, xl 90%, full), a customSizes key, or a CSS length ('400px', '60%', '30rem')
+ * @property {boolean} [resizable=true] - Drag or keyboard-resize from the inner edge
+ * @property {string} [resizeKey] - Stable storage key for a preferred width/height
+ * @property {number} [minResizeSize] - Minimum pixels (280 width, 160 height), bounded by viewport
+ * @property {number} [maxResizeSize] - Maximum pixels, bounded by viewport
  * @property {boolean} [backdrop=true]
  * @property {boolean} [backdropClose=true] - A backdrop click closes it
  * @property {boolean} [keyboard=true] - Esc closes it (with closeOnEscape)
@@ -4342,6 +4362,10 @@ declare class Slideover extends Component {
     static defaults: {
         position: string;
         size: string;
+        resizable: boolean;
+        resizeKey: string;
+        minResizeSize: null;
+        maxResizeSize: null;
         backdrop: boolean;
         backdropClose: boolean;
         keyboard: boolean;
@@ -4383,6 +4407,12 @@ declare class Slideover extends Component {
     _originalBodyOverflow: string | null;
     _keydownHandler: ((e: any) => void) | null;
     _init(): void;
+    _resize: {
+        apply: () => void;
+        cancel: (event: any) => void;
+        clear: () => void;
+        destroy(): void;
+    } | null | undefined;
     _setupElement(): void;
     _applyPosition(): void;
     _applySize(): void;
