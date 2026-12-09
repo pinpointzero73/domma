@@ -41,7 +41,9 @@ function slideover(inner, options = {}) {
     el.innerHTML = `<div class="dm-slideover-header"><button class="dm-slideover-close" id="so-x">x</button></div>
         <div class="dm-slideover-body">${inner}</div>`;
     document.body.appendChild(el);
-    return keep(E.slideover(el, {animation: false, animationDuration: 0, ...options}));
+    // The resize handle is a Tab stop of its own; these specs count stops in the content,
+    // so they leave it out. 'the resize handle is the last Tab stop' covers it.
+    return keep(E.slideover(el, {animation: false, animationDuration: 0, resizable: false, ...options}));
 }
 
 describe('modal', () => {
@@ -138,6 +140,19 @@ describe('slideover', () => {
         expect(so.element.getAttribute('tabindex')).toBe('-1');
         so.destroy();
         expect(so.element.hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('the resize handle is the last Tab stop, then Tab wraps to the close button', () => {
+        const so = slideover('<input id="f1">', {resizable: true});
+        so.open();
+        const handle = so.element.querySelector('.dm-slideover-resize-handle');
+        expect(handle).not.toBeNull();
+        expect(E.focusTrap.tabbables(so.element)).toEqual([document.getElementById('so-x'), document.getElementById('f1'), handle]);
+        document.getElementById('f1').focus();
+        tab();
+        expect(active()).toBe(handle);
+        tab();
+        expect(active().id).toBe('so-x');
     });
 
     it('a field the caller focuses after open() keeps focus', () => {
