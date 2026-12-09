@@ -1,3 +1,27 @@
+### v1.4.0 - Standard Theme Picker (2026-12-09)
+
+**A ready-made appearance control.** `E.themePicker(host, options)` gives any page the same
+theme picker the Domma website uses: a labelled dialog with palette previews, Light, Dark and
+All filters, and an optional Follow system choice.
+
+🎨 **Pick from what you load**
+
+*   It reads `Domma.theme` and the theme CSS already on the page, so there is no separate
+    palette list to keep in step. Pass `themes` to offer a subset, or `{id, label, from, to}`
+    entries for custom labels and swatches.
+
+*   `system: {lightTheme, darkTheme}` adds Follow system, which tracks the device setting until
+    an explicit palette is chosen.
+
+⚙️ **Behaviour**
+
+*   Choices persist through `Domma.theme.init({persist: true})`, or through an optional
+    `storageKey` when engine persistence is off.
+
+*   Native dialog with the shared focus trap and Escape to close. `open`, `close`, `toggle`,
+    `select`, `setOptions` and `destroy`, with `beforeselect`, `select`, `change` and the other
+    component events.
+
 ### v1.3.0 - Resizable Slideovers (2026-12-09)
 
 **Every slideover can now be resized.** A handle on the inner edge lets people drag a panel
