@@ -34,6 +34,23 @@ jobs:
       - name: Run build
         run: npm run build
 
+      # The same checks Cut a release runs, so a PR that would fail the
+      # release fails here instead of at release time.
+      - name: Tests and validators
+        run: make check
+
+      # Cut a release refuses to tag when the build changes a tracked file
+      # (the kickstart manifest's timestamp is expected and committed then).
+      - name: Check the build left no stray changes
+        run: |
+          CHANGED=$(git status --porcelain -- . ':!public/download/kickstart-manifest.json')
+          if [ -n "$CHANGED" ]; then
+            echo "::error::The build changed files that are not committed:"
+            echo "$CHANGED"
+            echo "Run the build locally and commit the result."
+            exit 1
+          fi
+
       - name: Check build output
         run: |
           if [ ! -d "public/dist" ]; then

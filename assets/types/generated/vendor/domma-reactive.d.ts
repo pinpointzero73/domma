@@ -1,5 +1,5 @@
-// domma-reactive@1.3.2 declarations, copied by scripts/build-types.mjs - bundled into Domma.
-/*! domma-reactive v1.3.2 | MIT | https://github.com/pinpointzero73/domma-reactive */
+// domma-reactive@1.3.3 declarations, copied by scripts/build-types.mjs - bundled into Domma.
+/*! domma-reactive v1.3.3 | MIT | https://github.com/pinpointzero73/domma-reactive */
 /**
  * Type declarations for domma-reactive.
  *
@@ -493,6 +493,12 @@ export interface CompileOptions {
      * default; a standalone consumer almost certainly wants it on.
      */
     reactive?: boolean;
+    /**
+     * Warn when a `{{#each}}` block has no `key=`. On by
+     * default; `false` silences the warning (bindings dropped inside the block
+     * are still reported).
+     */
+    warnUnkeyed?: boolean;
 }
 
 /** What `compile()` returns. Call `destroy()` when the markup is done with. */
