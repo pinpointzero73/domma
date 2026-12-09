@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.3.0",
+      "title": "Resizable Slideovers",
+      "description": "<p>Slideovers can now be resized: drag the inner edge, or use the arrow keys, Home and End on the handle. The size is remembered, stays inside the screen, and <code>resizable: false</code> turns it off.</p>",
+      "date": "2026-12-09"
+    },
+    {
       "year": "v1.2.5",
       "title": "Christmas Icons",
       "description": "<p>Nine new Christmas icons in the Seasonal set: christmas-quiz, christmas-crossword, cracker, stocking, santa-hat, christmas-pudding, gingerbread-man, advent-calendar and candle.</p>",
@@ -691,5 +697,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.2.5"
+  "latestVersion": "v1.3.0"
 }
