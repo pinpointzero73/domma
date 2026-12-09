@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 112" role="img" aria-labelledby="wordmark-title"><title id="wordmark-title">Domma JS with Dex</title><g transform="translate(-3 0) scale(.33)">
+<defs><linearGradient id="dex-body" x1="100" y1="100" x2="260" y2="290" gradientUnits="userSpaceOnUse"><stop stop-color="#ffe39a"/><stop offset="1" stop-color="#e3a533"/></linearGradient></defs>
+<ellipse cx="180" cy="314" rx="92" ry="12" fill="#10271f" opacity=".12"/>
+<g stroke="#17352a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M180 111V74h42" fill="none"/><rect x="132" y="35" width="32" height="32" rx="7" fill="#83c5a3"/><rect x="204" y="26" width="40" height="40" rx="8" fill="#f6c65b"/>
+<path d="m151 45-8 6 8 6m70-21 8 10-8 10" fill="none" stroke-width="4"/>
+<path d="M100 190H70l-15-15m15 15-15 15m205-15h30l15-15m-15 15 15 15" fill="none" stroke-width="12"/>
+<path d="m129 268-8 34c-1 10 35 12 40 2l8-29m22 0 8 29c5 10 41 8 40-2l-8-34" fill="#17352a"/>
+<rect x="91" y="106" width="178" height="180" rx="42" fill="url(#dex-body)"/>
+<rect x="110" y="143" width="140" height="86" rx="24" fill="#17352a"/>
+</g>
+<rect x="134" y="166" width="23" height="29" rx="8" fill="#f7fff9"/><rect x="203" y="166" width="23" height="29" rx="8" fill="#f7fff9"/>
+<circle cx="148" cy="183" r="6" fill="#3d9b79"/><circle cx="217" cy="183" r="6" fill="#3d9b79"/>
+<path d="M168 211q12 8 24 0" fill="none" stroke="#83c5a3" stroke-width="4" stroke-linecap="round"/>
+<path d="M164 245q-8 0-8 7v4q0 6-6 6 6 0 6 6v3q0 7 8 7m32-33q8 0 8 7v4q0 6 6 6-6 0-6 6v3q0 7-8 7" fill="none" stroke="#17352a" stroke-width="4" stroke-linecap="round"/>
+</g><text x="116" y="79" fill="#17352a" font-family="Open Sans, Arial, sans-serif" font-size="56" font-weight="800" letter-spacing="-2">Domma</text><rect x="321" y="37" width="55" height="45" rx="9" fill="#e9b44f"/><text x="330" y="68" fill="#17352a" font-family="Arial, sans-serif" font-size="25" font-weight="800">JS</text></svg>

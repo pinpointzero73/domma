@@ -30,7 +30,7 @@
     }
 
     // The home page's CMS band runs the full width too.
-    const cmsBand = document.querySelector('.page-body > .djs-cms-band');
+    const cmsBand = window.Domma('.page-body .djs-cms-band').get(0);
     if (cmsBand && main) main.appendChild(cmsBand);
 
     // ---- Blobs on every hero, stars on the page ---------------------------------
@@ -61,6 +61,8 @@
                 p.append('Domma ', link('djs-version'));
                 footer.appendChild(p);
             }
+            // Refit the navigation after the asynchronous version badge changes its width.
+            window.Domma(window).trigger('resize');
         }).catch(() => {});
     });
 
@@ -115,7 +117,7 @@
         const LINES = [
             'A lightweight, zero-dependency JavaScript framework.',
             'jQuery-style DOM. Lodash utilities. Modern UI components.',
-            '30 UI components. 120+ utilities. Zero dependencies.',
+            'UI components. 200+ utilities. Zero dependencies.',
             'Build reactive applications with a single, powerful framework.'
         ];
         let typing = null;

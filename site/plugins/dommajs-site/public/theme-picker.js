@@ -131,6 +131,8 @@ export function mountThemePicker(host, themes, themeManager) {
         }
     } catch { saveNote.textContent = 'Applied to this page'; }
     update();
+    // The replacement control changes the space available to the navigation.
+    window.Domma(window).trigger('resize');
     return {trigger, dialog};
 }
 

@@ -1,0 +1,44 @@
+{
+  "brandKit": {
+    "name": "Domma JS",
+    "shortName": "Domma",
+    "logo": "/media/dommajs-brand/wordmark.svg",
+    "logoDark": "/media/dommajs-brand/wordmark-dark.svg",
+    "mark": "/media/dommajs-brand/mark.svg",
+    "accent": "#e9b44f",
+    "colours": [
+      {
+        "name": "Forest",
+        "hex": "#17352a"
+      },
+      {
+        "name": "Amber",
+        "hex": "#e9b44f"
+      },
+      {
+        "name": "Mint",
+        "hex": "#83c5a3"
+      },
+      {
+        "name": "Ink",
+        "hex": "#10271f"
+      }
+    ],
+    "fonts": {
+      "heading": "open-sans",
+      "body": "open-sans"
+    },
+    "contact": {
+      "website": "https://dommajs.org"
+    }
+  },
+  "character": {
+    "name": "Dex",
+    "description": "An amber-and-forest interface-builder companion with bracket hands and component blocks."
+  },
+  "icons": {
+    "prefix": "djs-",
+    "registry": "plugins/dommajs-site/public/identity.js"
+  },
+  "motion": "Native hover shines; operating-system and site reduced-motion choices are respected."
+}
