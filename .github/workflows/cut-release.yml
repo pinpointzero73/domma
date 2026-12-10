@@ -72,6 +72,28 @@ jobs:
           ref: main
           fetch-depth: 0      # tags, to refuse a version that is already tagged
 
+      # main requires CI Build (a repository ruleset), and a user-owned repo
+      # cannot list GitHub Actions as a bypass actor, so github.token cannot
+      # push to main. The ruleset lets the repository admin bypass it, and
+      # CROSS_REPO_PAT is the admin's token: it pushes main and the tag. Check
+      # it can write here first - a dry run too - so a bad token fails in
+      # seconds, not after the build.
+      - name: Check the push token can write to this repository
+        env:
+          PAT: ${{ secrets.CROSS_REPO_PAT }}
+        run: |
+          if [ -z "$PAT" ]; then
+            echo "::error::CROSS_REPO_PAT is not set - it pushes main and the tag past the CI Build ruleset"
+            exit 1
+          fi
+          REF="refs/heads/cut-release-preflight/$GITHUB_RUN_ID"
+          URL="https://x-access-token:${PAT}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git -c http.https://github.com/.extraheader= push -q "$URL" "HEAD:$REF"; then
+            echo "::error::CROSS_REPO_PAT cannot push to ${GITHUB_REPOSITORY} - it needs Contents: write here"
+            exit 1
+          fi
+          git -c http.https://github.com/.extraheader= push -q "$URL" --delete "$REF"
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24.x'
@@ -147,9 +169,16 @@ jobs:
           echo "Dry run: nothing pushed. Would push main ($(git rev-parse --short HEAD)) and v$VERSION."
           node scripts/promote-release-notes.mjs --print "$VERSION"
 
+      # With the admin's token: the ruleset lets the admin past the CI Build
+      # requirement. The empty extraheader drops the github.token header that
+      # actions/checkout left behind, which would otherwise win.
       - name: Push main and the tag
         if: ${{ !inputs.dry_run }}
-        run: git push --atomic origin HEAD:main "v$VERSION"
+        env:
+          PAT: ${{ secrets.CROSS_REPO_PAT }}
+        run: |
+          git -c http.https://github.com/.extraheader= push --atomic \
+            "https://x-access-token:${PAT}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main "v$VERSION"
 
       - name: Start publish.yml for the tag
         if: ${{ !inputs.dry_run }}
