@@ -5,6 +5,8 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main]
+  # So it can be run on main by hand, e.g. after it has been switched back on.
+  workflow_dispatch:
 
 jobs:
   build:
