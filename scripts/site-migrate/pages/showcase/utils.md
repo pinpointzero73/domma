@@ -1,12 +1,12 @@
 ---
 title: Utilities
-description: "Lodash-compatible utility functions with 120+ methods for arrays, objects, strings, and more."
+description: "Lodash-compatible utility functions with 200+ methods for arrays, objects, strings, and more."
 layout: with-sidebar
 status: published
 sortOrder: 50
 ---
 
-[hero title="Utilities" tagline="Lodash-compatible utility functions with 120+ methods for arrays, objects, strings, and more." align="center"][/hero]
+[hero title="Utilities" tagline="Lodash-compatible utility functions with 200+ methods for arrays, objects, strings, and more." align="center"][/hero]
 
 ## Array Methods
 
