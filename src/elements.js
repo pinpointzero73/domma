@@ -6,6 +6,7 @@
  */
 
 import {attachSlideoverResize} from './slideover-resize.js';
+import {buildNavbarCards, placeNavbarCard} from './navbar-cards.js';
 import Component, {instanceOf, register, unregister} from './component.js';
 import TreeView from './treeview.js';
 import ContextMenu from './context-menu.js';
@@ -4700,6 +4701,14 @@ class Breadcrumbs extends Component {
 // ============================================
 
 /**
+ * @typedef {object} NavbarPanel
+ * @property {string} [heading]
+ * @property {{text:string, url:string}} [link] - Header link
+ * @property {1|2|3|4} [columns] - Defaults to two for up to four entries, otherwise three
+ * @property {string} [chipsLabel]
+ * @property {{title?:string, eyebrow?:string, points?:string[], tone?:'dark'|'light'|'accent', button?:{text:string, url:string}}} [feature]
+ */
+/**
  * A navbar link; `items` makes it a dropdown (nested `items` make flyouts).
  * @typedef {object} NavbarItem
  * @property {string} [text] - Label
@@ -4709,6 +4718,14 @@ class Breadcrumbs extends Component {
  * @property {boolean} [external] - Opens in a new tab
  * @property {boolean} [divider] - Inside a dropdown: a divider
  * @property {NavbarItem[]} [items] - Dropdown entries
+ * @property {boolean} [multiSelect] - Override multi-select for this top-level card
+ * @property {boolean} [selected] - Initially checked in a multi-select card
+ * @property {string|number} [value] - Application value for this choice
+ * @property {NavbarPanel} [panel] - Optional card heading, feature and chip label
+ * @property {string} [description] - Plain text under a card link
+ * @property {boolean} [chip] - Move this link to the card footer
+ * @property {boolean} [tiled] - Override icon tiles for this link
+ * @property {string} [tile] - Hex colour for this icon tile
  */
 /**
  * @typedef {object} NavbarBrand
@@ -4728,6 +4745,11 @@ class Breadcrumbs extends Component {
  * @typedef {object} NavbarOptions
  * @property {NavbarBrand|null} [brand=null]
  * @property {NavbarItem[]} [items=[]]
+ * @property {'list'|'cards'} [dropdown='list'] - Layout for top-level dropdowns
+ * @property {'rainbow'|'accent'|'neutral'|'none'} [tiles='rainbow'] - Card icon treatment
+ * @property {boolean} [multiSelect=false] - Keep cards open while toggling choices
+ * @property {(selected: NavbarItem[], changed: NavbarItem, event: MouseEvent) => void} [onSelectionChange] - Checked items across cards, in menu order
+ * @property {boolean} [morph=false] - Animate switching between open cards
  * @property {'static'|'fixed'|'sticky'} [position='static']
  * @property {'light'|'dark'|'transparent'|string} [variant='light']
  * @property {boolean} [collapsible=true] - Hamburger menu on small screens
@@ -4756,6 +4778,10 @@ class Navbar extends Component {
                                 //   `@media (min-width: 993px)` switch in elements.css -
                                 //   at 768 the JS thought it was on desktop while the
                                 //   stylesheet was already showing the mobile drawer.
+        dropdown: 'list',
+        multiSelect: false,
+        tiles: 'rainbow',
+        morph: false,
         appearOnHover: false,   // Desktop: reveal dropdowns/flyouts on hover (click still works as fallback)
         hoverCloseDelay: 250,   // ms of grace when the pointer leaves the bar, so the
                                 //   gap between a toggle and its menu can be crossed
@@ -4770,6 +4796,7 @@ class Navbar extends Component {
     constructor(selector, options = {}) {
         super(selector, options);
         this._isCollapsed = true;
+        this._choices = new Map();
         this._pinned = null;          // dropdown a click has pinned open
         this._hoverSuppressed = null; // dropdown a click has just closed
         this._navCloseTimer = null;
@@ -4857,8 +4884,39 @@ class Navbar extends Component {
         this._toggle = this.element.querySelector('.navbar-toggle');
         this._collapse = this.element.querySelector('.navbar-collapse');
 
-        // Scan icons
+        this._pinned = this._hoverSuppressed = null;
+        this._isCollapsed = true;
         this._scanIcons();
+        if (this.options.dropdown === 'cards') this.useDropdownCards();
+    }
+
+    /**
+     * Apply cards after a host has decorated the links with badges or custom labels.
+     * @param {{tiles?: NavbarOptions['tiles'], morph?: boolean, renderEntry?: (link: HTMLAnchorElement, item: NavbarItem, index: number, tiles: string) => void}} [options]
+     * @returns {this}
+     */
+    useDropdownCards(options = {}) {
+        Object.assign(this.options, {dropdown: 'cards'}, options);
+        buildNavbarCards(this.element, this.options.items, this.options, this._choices);
+        this._scanIcons();
+        this._syncCardGroups();
+        return this;
+    }
+
+    /** @returns {NavbarItem[]} Checked choices, in original item order. */
+    getSelectedItems() {
+        return [...this._choices].filter(([, choice]) => choice.checked)
+            .sort(([a], [b]) => a.localeCompare(b, 'en', {numeric: true}))
+            .map(([, choice]) => choice.item);
+    }
+
+    _syncCardGroups() {
+        const desktop = window.innerWidth >= 993;
+        for (const button of this.element.querySelectorAll('.dm-nc-group > .navbar-submenu-toggle')) {
+            button.disabled = desktop;
+            if (desktop) button.removeAttribute('aria-expanded');
+            else button.setAttribute('aria-expanded', String(button.parentElement.classList.contains('open')));
+        }
     }
 
     /**
@@ -4885,13 +4943,13 @@ class Navbar extends Component {
             if (hasChildren) {
                 if (depth === 0) {
                     html += `<li class="navbar-item navbar-dropdown">`;
-                    html += `<button class="navbar-link navbar-dropdown-toggle" data-index="${i}" data-path="${path}">${iconHTML}${item.text}${caret}</button>`;
+                    html += `<button type="button" aria-expanded="false" class="navbar-link navbar-dropdown-toggle" data-index="${i}" data-path="${path}">${iconHTML}${item.text}${caret}</button>`;
                     html += `<ul class="navbar-dropdown-menu">`;
                 } else {
                     // Nested submenu: a toggle styled like a dropdown item that
                     // flies the child menu out to the side.
                     html += `<li class="navbar-item navbar-dropdown navbar-dropdown-sub">`;
-                    html += `<button class="navbar-dropdown-toggle navbar-submenu-toggle" data-path="${path}">${iconHTML}${item.text}${caret}</button>`;
+                    html += `<button type="button" aria-expanded="false" class="navbar-dropdown-toggle navbar-submenu-toggle" data-path="${path}">${iconHTML}${item.text}${caret}</button>`;
                     html += `<ul class="navbar-dropdown-menu navbar-dropdown-submenu">`;
                 }
                 html += this._renderItems(item.items, depth + 1, path);
@@ -4920,12 +4978,24 @@ class Navbar extends Component {
     }
 
     _bindEvents() {
-        // Toggle button click
-        if (this._toggle) {
-            this._addEventListener(this._toggle, 'click', () => {
-                this.toggle();
-            });
-        }
+        // Delegate so replacing the items also leaves the mobile toggle working.
+        this._addEventListener(this.element, 'click', e => {
+            if (this._toggle && this._toggle.contains(e.target)) this.toggle();
+            if (this.options.dropdown === 'cards' && e.target.closest('.dm-nc-card a')) {
+                this._pinned = null;
+                this._reconcileDropdowns(null, true);
+                if (window.innerWidth < this.options.collapseAt) this.collapse();
+            }
+        });
+        this._addEventListener(this.element, 'keydown', e => {
+            if (e.key !== 'Escape') return;
+            const open = this.element.querySelector('.navbar-nav > .navbar-dropdown.open');
+            if (!open) return;
+            this._pinned = null;
+            this._hoverSuppressed = open;
+            this._reconcileDropdowns(null, true);
+            open.querySelector('.navbar-dropdown-toggle')?.focus();
+        });
 
         // Nav link clicks
         this._addEventListener(this.element, 'click', (e) => {
@@ -4943,8 +5013,17 @@ class Navbar extends Component {
             // Dropdown item clicks (resolved by data-path, any depth)
             const dropdownItem = e.target.closest('.navbar-dropdown-item');
             if (dropdownItem) {
-                if (this.options.onItemClick) e.preventDefault();
                 const path = dropdownItem.dataset.path;
+                const choice = this._choices.get(path);
+                if (choice) {
+                    e.preventDefault();
+                    this._pinned = dropdownItem.closest('.dm-nc-multiple');
+                    choice.checked = !choice.checked;
+                    dropdownItem.setAttribute('aria-checked', String(choice.checked));
+                    this._fire('selectionchange', this.getSelectedItems(), choice.item, e);
+                    return;
+                }
+                if (this.options.onItemClick) e.preventDefault();
                 const parts = path
                     ? path.split('.').map(n => parseInt(n, 10))
                     : [parseInt(dropdownItem.dataset.index, 10), parseInt(dropdownItem.dataset.subindex, 10)];
@@ -4968,7 +5047,14 @@ class Navbar extends Component {
 
             const dropdown = toggle.closest('.navbar-dropdown');
 
-            if (this._pinned === dropdown) {
+            // Keep the parent pinned when a mobile group is expanded or collapsed.
+            const multiple = dropdown.closest('.dm-nc-multiple');
+            if (multiple && multiple !== dropdown) {
+                this._pinned = multiple;
+                this._reconcileDropdowns(dropdown.classList.contains('open') ? dropdown.parentElement : dropdown);
+                return;
+            }
+            if (this._pinned === dropdown || (multiple && dropdown.classList.contains('open'))) {
                 this._pinned = null;
                 // The pointer has not moved, so hover would reopen this one
                 // immediately. Hold it shut until the pointer leaves it.
@@ -4984,7 +5070,8 @@ class Navbar extends Component {
 
         // Close dropdowns on outside click
         this._addEventListener(document, 'click', (e) => {
-            if (!e.target.closest('.navbar-dropdown')) {
+            if (this._pinned?.classList.contains('dm-nc-multiple')) return;
+            if (!this.element.contains(e.target) || !e.target.closest('.navbar-dropdown')) {
                 this._pinned = null;
                 this._hoverSuppressed = null;
                 this._reconcileDropdowns(null, true);
@@ -4993,6 +5080,12 @@ class Navbar extends Component {
 
         // Handle resize
         this._addEventListener(window, 'resize', () => {
+            if (this.options.dropdown === 'cards') {
+                this._syncCardGroups();
+                if (window.innerWidth >= 993) {
+                    this.element.querySelectorAll('.navbar-dropdown.open > .dm-nc-card').forEach(menu => placeNavbarCard(menu));
+                }
+            }
             if (window.innerWidth >= this.options.collapseAt) {
                 this._collapse?.classList.remove('show');
                 this._isCollapsed = true;
@@ -5011,6 +5104,7 @@ class Navbar extends Component {
             this._addEventListener(this.element, 'mouseover', (e) => {
                 if (window.innerWidth < this.options.collapseAt) return;
                 if (!e.target.closest('.navbar-dropdown')) return;
+                if (this._pinned?.classList.contains('dm-nc-multiple') || e.target.closest('.dm-nc-multiple')) return;
                 // A click has just closed this one - respect that until the
                 // pointer moves off it, or the two fight over the same node.
                 if (this._hoverSuppressed && this._hoverSuppressed.contains(e.target)) return;
@@ -5052,14 +5146,22 @@ class Navbar extends Component {
         addChain(target);
         if (!force && this._pinned) addChain(this._pinned);
 
+        const previous = this.options.morph && this.options.dropdown === 'cards'
+            ? this.element.querySelector('.navbar-dropdown.open > .dm-nc-card')?.getBoundingClientRect() : null;
         this.element.querySelectorAll('.navbar-dropdown').forEach((dd) => {
+            const toggle = dd.querySelector(':scope > .navbar-dropdown-toggle');
+            if (toggle && !toggle.disabled) toggle.setAttribute('aria-expanded', String(chain.has(dd)));
             if (chain.has(dd)) {
                 if (!dd.classList.contains('open')) {
                     dd.classList.add('open');
-                    this._positionMenu(dd);
+                    this._positionMenu(dd, previous);
                 }
             } else {
-                dd.classList.remove('open');
+                if (dd.classList.contains('open')) {
+                    dd.classList.remove('open');
+                    const card = dd.querySelector(':scope > .dm-nc-card');
+                    if (card) delete card.dataset.ncMorph;
+                }
             }
         });
     }
@@ -5073,7 +5175,15 @@ class Navbar extends Component {
      * shift a flyout up or cap+scroll a top-level list past the bottom edge.
      * Desktop only - below collapseAt the menu renders inline in the drawer.
      */
-    _positionMenu(dropdown) {
+    _positionMenu(dropdown, previous = null) {
+        if (this.options.dropdown === 'cards') {
+            if (dropdown.classList.contains('dm-nc-group')) return;
+            const card = dropdown.querySelector(':scope > .dm-nc-card');
+            if (card) {
+                if (window.innerWidth >= 993) placeNavbarCard(card, previous);
+                return;
+            }
+        }
         if (window.innerWidth < this.options.collapseAt) return;
         const menu = dropdown.querySelector(':scope > .navbar-dropdown-menu');
         if (!menu) return;
@@ -5126,6 +5236,7 @@ class Navbar extends Component {
      * @returns {this}
      */
     setItems(items) {
+        this._choices.clear();
         this.options.items = items;
         this._render();
         return this;

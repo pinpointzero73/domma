@@ -277,6 +277,16 @@ Domma.elements.navbar('#nav', {
 });
 ```
 
+### Card dropdowns
+
+Open **Explore** for two columns of links, a featured example and quick links. Open **Topics** to choose several options. Click **Topics** again or press Escape to close it. Your choices stay checked when you reopen the card.
+
+[showcase-demo id="showcase/elements/navbar/card-dropdowns" title="Card dropdowns and multi-select" /]
+
+Set `dropdown: 'cards'` on the navbar. Each top-level item can supply a `panel` with a heading, a header link, one to four columns, a feature and a chip label. Give links a plain-text `description` or mark them with `chip: true` to put them in the footer. Nested groups become columns on desktop and expandable sections on mobile.
+
+Use `multiSelect: true` on one top-level item or the whole navbar. Choices act as checkboxes. Space and Enter toggle them. Clicking outside leaves the card open. Opening a different card switches panels. Set `selected: true` for an initial choice and read the item values with `nav.getSelectedItems().map(item => item.value)`. Replacing the menu with `setItems` uses the new initial selections.
+
 ### Multiple Action Buttons
 
 Add primary, secondary, or outline buttons on the right:
@@ -505,6 +515,11 @@ Domma.elements.navbar('#main-nav', {
 | `variant` | String | `'light'` | Colour variant: `'light'` (white bg), `'dark'` (dark bg), or `'transparent'` (no bg) |
 | `collapsible` | Boolean | `true` | Enable mobile hamburger menu collapse behaviour |
 | `collapseAt` | Number | `993` | Viewport width (px) below which the navbar collapses to a hamburger menu. Matches the breakpoint `elements.css` switches the bar to its desktop layout at |
+| `dropdown` | String | `list` | Use `cards` for card dropdowns |
+| `tiles` | String | `rainbow` | Card icons use rainbow, accent, neutral or none. An item can override this with `tiled` and a hex `tile` colour |
+| `morph` | Boolean | `false` | Animate between cards unless reduced motion is enabled |
+| `multiSelect` | Boolean | `false` | Keep cards open for repeated choices. Multi-select cards open by click or keyboard |
+| `onSelectionChange` | Function | - | Receives the checked items, changed item and click event |
 | `appearOnHover` | Boolean | `false` | Desktop only: reveal dropdowns and flyouts on hover. A click *pins* a dropdown open so it survives the pointer moving away; clicking it again, or anywhere outside, releases it |
 | `hoverCloseDelay` | Number | `250` | ms of grace once the pointer leaves the bar, so the gap between a toggle and its menu can be crossed without the menu closing. Only used when `appearOnHover` is on |
 | `actions` | Array | `[]` | Action buttons on right side. Each: `{ text, url, variant }`. Variant: `'primary'`, `'secondary'`, `'outline'` |
@@ -518,6 +533,7 @@ Domma.elements.navbar('#main-nav', {
 | Method | Parameters | Returns | Description |
 | --- | --- | --- | --- |
 | `setActive(index)` | Number | this | Set active navigation item by index. Updates visual state and `active` property. Chainable |
+| `getSelectedItems()` | - | Array | Checked items across all cards in menu order |
 | `setItems(items)` | Array | this | Replace all navigation items. Re-renders navbar. Chainable |
 | `expand()` | - | this | Expand mobile menu (show navigation items). Only works when navbar is collapsed. Chainable |
 | `collapse()` | - | this | Collapse mobile menu (hide navigation items). Only works when navbar is in mobile mode. Chainable |

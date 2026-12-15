@@ -19,3 +19,7 @@
 .showcase-demo-code pre { margin: 0; border-radius: 0; max-height: 28rem; overflow: auto; }
 .showcase-demo-error { margin-top: 1rem; color: var(--dm-danger, #ef4444); }
 .showcase-demo--missing { padding: 1rem; color: var(--dm-danger, #ef4444); }
+
+/* Let a wide panel extend beyond the example and its code tabs. */
+.showcase-demo[data-demo="showcase/elements/navbar/card-dropdowns"] { overflow: visible; }
+.showcase-demo .catalogue-nav { position: relative; z-index: 2; }
