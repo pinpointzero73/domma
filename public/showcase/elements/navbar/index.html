@@ -318,13 +318,13 @@ Domma.elements.navbar('#nav', {
         <h3 class="category-title">Card dropdowns and multi-select</h3>
         <p>Open Explore for a featured panel and quick links. In Topics, choose several options, then click Topics again or press Escape.</p>
         <div class="demo-area mb-4">
-<p class="mb-3">Selected topics <strong aria-live="polite" class="catalogue-topics"></strong></p>
-<nav class="catalogue-nav" aria-label="Component catalogue"></nav>
+<p class="mb-3">Selected topics <strong aria-live="polite" id="catalogue-topics"></strong></p>
+<nav id="catalogue-nav" aria-label="Component catalogue"></nav>
         </div>
         <div class="code-block language-javascript mb-6"><pre><code>
-    const output = document.querySelector('.catalogue-topics');
-    const show = items =&gt; { output.textContent = items.map(item =&gt; item.text).join(', ') || 'None'; };
-    const nav = Domma.elements.navbar(document.querySelector('.catalogue-nav'), {
+    const output = $('#catalogue-topics');
+    const show = items =&gt; { output.text(items.map(item =&gt; item.text).join(', ') || 'None'); };
+    const nav = Domma.elements.navbar('#catalogue-nav', {
         brand: {text: 'Domma JS'},
         dropdown: 'cards',
         morph: true,
@@ -1270,9 +1270,9 @@ navbar.setActive(1);
 
     {
 
-    const output = document.querySelector('.catalogue-topics');
-    const show = items => { output.textContent = items.map(item => item.text).join(', ') || 'None'; };
-    const nav = Domma.elements.navbar(document.querySelector('.catalogue-nav'), {
+    const output = $('#catalogue-topics');
+    const show = items => { output.text(items.map(item => item.text).join(', ') || 'None'); };
+    const nav = Domma.elements.navbar('#catalogue-nav', {
         brand: {text: 'Domma JS'},
         dropdown: 'cards',
         morph: true,
