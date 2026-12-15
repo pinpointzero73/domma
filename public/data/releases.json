@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.5.0",
+      "title": "Navbar card dropdowns and multi-select",
+      "description": "Open Explore in the Navbar showcase to see descriptions, icon tiles and featured links. Switch to Topics to select several options without reopening the menu. Click Topics again or press Escape to close it.",
+      "date": "2026-12-15"
+    },
+    {
       "year": "v1.4.0",
       "title": "Standard Theme Picker",
       "description": "<p>New <code>E.themePicker()</code>: the standard appearance picker with palette previews, Light/Dark/All filters, optional Follow system and saved choices.</p>",
@@ -703,5 +709,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.4.0"
+  "latestVersion": "v1.5.0"
 }
