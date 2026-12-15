@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
-  "generated": "2026-12-09T14:38:14.407Z",
+  "version": "1.5.0",
+  "generated": "2026-12-15T23:35:19.032Z",
   "spa": [
     {
       "source": "kickstart-files/spa/.claude/memory/MEMORY.md",
@@ -1071,6 +1071,14 @@
     {
       "source": "kickstart-files/types/generated/src/models.d.ts",
       "path": "frontend/types/generated/src/models.d.ts",
+      "category": "ai",
+      "required": false,
+      "group": "ai",
+      "mode": "mpa"
+    },
+    {
+      "source": "kickstart-files/types/generated/src/navbar-cards.d.ts",
+      "path": "frontend/types/generated/src/navbar-cards.d.ts",
       "category": "ai",
       "required": false,
       "group": "ai",
