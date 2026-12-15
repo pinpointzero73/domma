@@ -969,6 +969,31 @@ export type BreadcrumbsOptions = {
     onChange?: ((item: BreadcrumbItem | string, index: number, event: MouseEvent) => void) | null | undefined;
 };
 export type BreadcrumbsInstance = Breadcrumbs;
+export type NavbarPanel = {
+    heading?: string | undefined;
+    /**
+     * - Header link
+     */
+    link?: {
+        text: string;
+        url: string;
+    } | undefined;
+    /**
+     * - Defaults to two for up to four entries, otherwise three
+     */
+    columns?: 2 | 1 | 4 | 3 | undefined;
+    chipsLabel?: string | undefined;
+    feature?: {
+        title?: string;
+        eyebrow?: string;
+        points?: string[];
+        tone?: "dark" | "light" | "accent";
+        button?: {
+            text: string;
+            url: string;
+        };
+    } | undefined;
+};
 /**
  * A navbar link; `items` makes it a dropdown (nested `items` make flyouts).
  */
@@ -1001,6 +1026,38 @@ export type NavbarItem = {
      * - Dropdown entries
      */
     items?: NavbarItem[] | undefined;
+    /**
+     * - Override multi-select for this top-level card
+     */
+    multiSelect?: boolean | undefined;
+    /**
+     * - Initially checked in a multi-select card
+     */
+    selected?: boolean | undefined;
+    /**
+     * - Application value for this choice
+     */
+    value?: string | number | undefined;
+    /**
+     * - Optional card heading, feature and chip label
+     */
+    panel?: NavbarPanel | undefined;
+    /**
+     * - Plain text under a card link
+     */
+    description?: string | undefined;
+    /**
+     * - Move this link to the card footer
+     */
+    chip?: boolean | undefined;
+    /**
+     * - Override icon tiles for this link
+     */
+    tiled?: boolean | undefined;
+    /**
+     * - Hex colour for this icon tile
+     */
+    tile?: string | undefined;
 };
 export type NavbarBrand = {
     text?: string | undefined;
@@ -1032,6 +1089,26 @@ export type NavbarAction = {
 export type NavbarOptions = {
     brand?: NavbarBrand | null | undefined;
     items?: NavbarItem[] | undefined;
+    /**
+     * - Layout for top-level dropdowns
+     */
+    dropdown?: "list" | "cards" | undefined;
+    /**
+     * - Card icon treatment
+     */
+    tiles?: "none" | "accent" | "rainbow" | "neutral" | undefined;
+    /**
+     * - Keep cards open while toggling choices
+     */
+    multiSelect?: boolean | undefined;
+    /**
+     * - Checked items across cards, in menu order
+     */
+    onSelectionChange?: ((selected: NavbarItem[], changed: NavbarItem, event: MouseEvent) => void) | undefined;
+    /**
+     * - Animate switching between open cards
+     */
+    morph?: boolean | undefined;
     position?: "static" | "fixed" | "sticky" | undefined;
     variant?: string | undefined;
     /**
@@ -3527,6 +3604,14 @@ declare class Breadcrumbs extends Component {
     getItems(): (BreadcrumbItem | string)[];
 }
 /**
+ * @typedef {object} NavbarPanel
+ * @property {string} [heading]
+ * @property {{text:string, url:string}} [link] - Header link
+ * @property {1|2|3|4} [columns] - Defaults to two for up to four entries, otherwise three
+ * @property {string} [chipsLabel]
+ * @property {{title?:string, eyebrow?:string, points?:string[], tone?:'dark'|'light'|'accent', button?:{text:string, url:string}}} [feature]
+ */
+/**
  * A navbar link; `items` makes it a dropdown (nested `items` make flyouts).
  * @typedef {object} NavbarItem
  * @property {string} [text] - Label
@@ -3536,6 +3621,14 @@ declare class Breadcrumbs extends Component {
  * @property {boolean} [external] - Opens in a new tab
  * @property {boolean} [divider] - Inside a dropdown: a divider
  * @property {NavbarItem[]} [items] - Dropdown entries
+ * @property {boolean} [multiSelect] - Override multi-select for this top-level card
+ * @property {boolean} [selected] - Initially checked in a multi-select card
+ * @property {string|number} [value] - Application value for this choice
+ * @property {NavbarPanel} [panel] - Optional card heading, feature and chip label
+ * @property {string} [description] - Plain text under a card link
+ * @property {boolean} [chip] - Move this link to the card footer
+ * @property {boolean} [tiled] - Override icon tiles for this link
+ * @property {string} [tile] - Hex colour for this icon tile
  */
 /**
  * @typedef {object} NavbarBrand
@@ -3555,6 +3648,11 @@ declare class Breadcrumbs extends Component {
  * @typedef {object} NavbarOptions
  * @property {NavbarBrand|null} [brand=null]
  * @property {NavbarItem[]} [items=[]]
+ * @property {'list'|'cards'} [dropdown='list'] - Layout for top-level dropdowns
+ * @property {'rainbow'|'accent'|'neutral'|'none'} [tiles='rainbow'] - Card icon treatment
+ * @property {boolean} [multiSelect=false] - Keep cards open while toggling choices
+ * @property {(selected: NavbarItem[], changed: NavbarItem, event: MouseEvent) => void} [onSelectionChange] - Checked items across cards, in menu order
+ * @property {boolean} [morph=false] - Animate switching between open cards
  * @property {'static'|'fixed'|'sticky'} [position='static']
  * @property {'light'|'dark'|'transparent'|string} [variant='light']
  * @property {boolean} [collapsible=true] - Hamburger menu on small screens
@@ -3578,6 +3676,10 @@ declare class Navbar extends Component {
         variant: string;
         collapsible: boolean;
         collapseAt: number;
+        dropdown: string;
+        multiSelect: boolean;
+        tiles: string;
+        morph: boolean;
         appearOnHover: boolean;
         hoverCloseDelay: number;
         actions: never[];
@@ -3589,6 +3691,7 @@ declare class Navbar extends Component {
      */
     constructor(selector: string | HTMLElement, options?: NavbarOptions);
     _isCollapsed: boolean;
+    _choices: Map<any, any>;
     _pinned: any;
     _hoverSuppressed: any;
     _navCloseTimer: number | null;
@@ -3596,6 +3699,19 @@ declare class Navbar extends Component {
     _render(): void;
     _toggle: Element | null | undefined;
     _collapse: Element | null | undefined;
+    /**
+     * Apply cards after a host has decorated the links with badges or custom labels.
+     * @param {{tiles?: NavbarOptions['tiles'], morph?: boolean, renderEntry?: (link: HTMLAnchorElement, item: NavbarItem, index: number, tiles: string) => void}} [options]
+     * @returns {this}
+     */
+    useDropdownCards(options?: {
+        tiles?: NavbarOptions["tiles"];
+        morph?: boolean;
+        renderEntry?: (link: HTMLAnchorElement, item: NavbarItem, index: number, tiles: string) => void;
+    }): this;
+    /** @returns {NavbarItem[]} Checked choices, in original item order. */
+    getSelectedItems(): NavbarItem[];
+    _syncCardGroups(): void;
     /**
      * Render a list of nav items as <li> markup, recursing into `items` so
      * dropdowns can nest to arbitrary depth.
@@ -3623,7 +3739,7 @@ declare class Navbar extends Component {
      * shift a flyout up or cap+scroll a top-level list past the bottom edge.
      * Desktop only - below collapseAt the menu renders inline in the drawer.
      */
-    _positionMenu(dropdown: any): void;
+    _positionMenu(dropdown: any, previous?: null): void;
     /**
      * Mark one top-level item active.
      * @param {number} index

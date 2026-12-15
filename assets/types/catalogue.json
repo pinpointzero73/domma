@@ -3671,6 +3671,43 @@
           "type": "NavbarItem"
         },
         "doc": "Dropdown entries"
+      },
+      "multiSelect": {
+        "kind": "boolean",
+        "doc": "Override multi-select for this top-level card"
+      },
+      "selected": {
+        "kind": "boolean",
+        "doc": "Initially checked in a multi-select card"
+      },
+      "value": {
+        "kind": "string",
+        "kinds": [
+          "string",
+          "number"
+        ],
+        "doc": "Application value for this choice"
+      },
+      "panel": {
+        "kind": "object",
+        "type": "NavbarPanel",
+        "doc": "Optional card heading, feature and chip label"
+      },
+      "description": {
+        "kind": "string",
+        "doc": "Plain text under a card link"
+      },
+      "chip": {
+        "kind": "boolean",
+        "doc": "Move this link to the card footer"
+      },
+      "tiled": {
+        "kind": "boolean",
+        "doc": "Override icon tiles for this link"
+      },
+      "tile": {
+        "kind": "string",
+        "doc": "Hex colour for this icon tile"
       }
     },
     "NavbarOptions": {
@@ -3685,6 +3722,36 @@
           "kind": "object",
           "type": "NavbarItem"
         }
+      },
+      "dropdown": {
+        "kind": "enum",
+        "values": [
+          "list",
+          "cards"
+        ],
+        "doc": "Layout for top-level dropdowns"
+      },
+      "tiles": {
+        "kind": "enum",
+        "values": [
+          "none",
+          "accent",
+          "rainbow",
+          "neutral"
+        ],
+        "doc": "Card icon treatment"
+      },
+      "multiSelect": {
+        "kind": "boolean",
+        "doc": "Keep cards open while toggling choices"
+      },
+      "onSelectionChange": {
+        "kind": "function",
+        "doc": "Checked items across cards, in menu order"
+      },
+      "morph": {
+        "kind": "boolean",
+        "doc": "Animate switching between open cards"
       },
       "position": {
         "kind": "enum",
@@ -3725,6 +3792,25 @@
         "kind": "function",
         "nullable": true,
         "doc": "A link was clicked (sub-items also get the parent)"
+      }
+    },
+    "NavbarPanel": {
+      "heading": {
+        "kind": "string"
+      },
+      "link": {
+        "kind": "object",
+        "doc": "Header link"
+      },
+      "columns": {
+        "kind": "number",
+        "doc": "Defaults to two for up to four entries, otherwise three"
+      },
+      "chipsLabel": {
+        "kind": "string"
+      },
+      "feature": {
+        "kind": "object"
       }
     },
     "NumberBadgeOptions": {
@@ -5021,8 +5107,8 @@
         "kind": "enum",
         "values": [
           "card",
-          "text",
           "list",
+          "text",
           "table",
           "custom"
         ],

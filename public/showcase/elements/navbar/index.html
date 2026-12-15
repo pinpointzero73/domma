@@ -315,6 +315,59 @@ Domma.elements.navbar('#nav', {
 </code></pre>
         </div>
 
+        <h3 class="category-title">Card dropdowns and multi-select</h3>
+        <p>Open Explore for a featured panel and quick links. In Topics, choose several options, then click Topics again or press Escape.</p>
+        <div class="demo-area mb-4">
+<p class="mb-3">Selected topics <strong aria-live="polite" class="catalogue-topics"></strong></p>
+<nav class="catalogue-nav" aria-label="Component catalogue"></nav>
+        </div>
+        <div class="code-block language-javascript mb-6"><pre><code>
+    const output = document.querySelector('.catalogue-topics');
+    const show = items =&gt; { output.textContent = items.map(item =&gt; item.text).join(', ') || 'None'; };
+    const nav = Domma.elements.navbar(document.querySelector('.catalogue-nav'), {
+        brand: {text: 'Domma JS'},
+        dropdown: 'cards',
+        morph: true,
+        items: [
+            {
+                text: 'Explore',
+                panel: {
+                    heading: 'Components',
+                    columns: 2,
+                    chipsLabel: 'Quick links',
+                    feature: {
+                        eyebrow: 'In focus',
+                        title: 'Build a command palette',
+                        points: ['Search actions', 'Navigate by keyboard'],
+                        button: {text: 'Try the demo', url: '/showcase/elements/command-palette'}
+                    }
+                },
+                items: [
+                    {text: 'Cards', icon: 'layout', description: 'Group related content', url: '/showcase/elements/card'},
+                    {text: 'Forms', icon: 'sliders', description: 'Collect user input', url: '/showcase/elements/forms'},
+                    {text: 'Dialogs', icon: 'layers', description: 'Confirm a decision', url: '/showcase/elements/dialog'},
+                    {text: 'Avatars', icon: 'user', description: 'Represent people', url: '/showcase/elements/avatar'},
+                    {text: 'Tabs', chip: true, url: '/showcase/elements/tabs'},
+                    {text: 'Badges', chip: true, url: '/showcase/elements/badge'}
+                ]
+            },
+            {
+                text: 'Topics',
+                multiSelect: true,
+                panel: {heading: 'Choose any topics', columns: 2},
+                items: [
+                    {text: 'Layout', value: 'layout', icon: 'grid', selected: true},
+                    {text: 'Forms', value: 'forms', icon: 'sliders'},
+                    {text: 'Navigation', value: 'nav', icon: 'map'},
+                    {text: 'Themes', value: 'themes', icon: 'palette'}
+                ]
+            }
+        ],
+        onSelectionChange: show
+    });
+    show(nav.getSelectedItems());
+</code></pre></div>
+
         <!-- Example 3: Dropdown Menus -->
         <h3 class="category-title">Dropdown Menus</h3>
         <p class="text-muted mb-2">Multi-level navigation with nested items:</p>
@@ -1214,6 +1267,54 @@ navbar.setActive(1);
             {text: 'About', url: '#'}
         ]
     });
+
+    {
+
+    const output = document.querySelector('.catalogue-topics');
+    const show = items => { output.textContent = items.map(item => item.text).join(', ') || 'None'; };
+    const nav = Domma.elements.navbar(document.querySelector('.catalogue-nav'), {
+        brand: {text: 'Domma JS'},
+        dropdown: 'cards',
+        morph: true,
+        items: [
+            {
+                text: 'Explore',
+                panel: {
+                    heading: 'Components',
+                    columns: 2,
+                    chipsLabel: 'Quick links',
+                    feature: {
+                        eyebrow: 'In focus',
+                        title: 'Build a command palette',
+                        points: ['Search actions', 'Navigate by keyboard'],
+                        button: {text: 'Try the demo', url: '/showcase/elements/command-palette'}
+                    }
+                },
+                items: [
+                    {text: 'Cards', icon: 'layout', description: 'Group related content', url: '/showcase/elements/card'},
+                    {text: 'Forms', icon: 'sliders', description: 'Collect user input', url: '/showcase/elements/forms'},
+                    {text: 'Dialogs', icon: 'layers', description: 'Confirm a decision', url: '/showcase/elements/dialog'},
+                    {text: 'Avatars', icon: 'user', description: 'Represent people', url: '/showcase/elements/avatar'},
+                    {text: 'Tabs', chip: true, url: '/showcase/elements/tabs'},
+                    {text: 'Badges', chip: true, url: '/showcase/elements/badge'}
+                ]
+            },
+            {
+                text: 'Topics',
+                multiSelect: true,
+                panel: {heading: 'Choose any topics', columns: 2},
+                items: [
+                    {text: 'Layout', value: 'layout', icon: 'grid', selected: true},
+                    {text: 'Forms', value: 'forms', icon: 'sliders'},
+                    {text: 'Navigation', value: 'nav', icon: 'map'},
+                    {text: 'Themes', value: 'themes', icon: 'palette'}
+                ]
+            }
+        ],
+        onSelectionChange: show
+    });
+    show(nav.getSelectedItems());
+    }
 
     // Example 3: Dropdowns
     Domma.elements.navbar('#dropdown-example', {

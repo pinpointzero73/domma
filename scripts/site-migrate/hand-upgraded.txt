@@ -144,3 +144,5 @@ showcase/i18n/plurals-and-ordinals
 showcase/i18n/switch-language
 showcase/i18n/welcome-to-the-shop
 showcase/elements/elements
+pages/showcase/elements/navbar.md
+showcase/elements/navbar/card-dropdowns
