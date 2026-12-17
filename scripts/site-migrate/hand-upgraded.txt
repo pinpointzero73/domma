@@ -151,3 +151,13 @@ pages/showcase/elements/button-group.md
 showcase/elements/button/builder
 showcase/elements/button/toolbar
 showcase/elements/button-group/programmatic-control
+pages/showcase/tables.md
+showcase/tables/builder
+showcase/tables/column-visibility-options
+showcase/tables/data-management
+showcase/tables/export-methods
+showcase/tables/interactive-demo
+showcase/tables/pagination
+showcase/tables/row-selection
+showcase/tables/sorting
+showcase/tables/stripe-colour-options
