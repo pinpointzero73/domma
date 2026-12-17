@@ -2067,6 +2067,14 @@
       }
     },
     "DesktopNotificationOptions": {
+      "fallback": {
+        "kind": "boolean",
+        "doc": "Show a text toast on native failure"
+      },
+      "requestPermission": {
+        "kind": "boolean",
+        "doc": "Allow prompting when permission is undecided"
+      },
       "title": {
         "kind": "string",
         "doc": "Notification title"
@@ -6343,6 +6351,18 @@
       "maxToasts": {
         "kind": "number",
         "doc": "Maximum number of toasts on screen; the oldest closes"
+      },
+      "queue": {
+        "kind": "boolean",
+        "doc": "Wait for space instead of replacing the oldest toast"
+      },
+      "groupKey": {
+        "kind": "string",
+        "doc": "Combine repeated text messages under one key"
+      },
+      "progress": {
+        "kind": "number",
+        "doc": "Task progress from 0 to 100 instead of countdown"
       },
       "className": {
         "kind": "string",

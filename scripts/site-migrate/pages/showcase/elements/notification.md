@@ -8,6 +8,12 @@ sortOrder: 50
 
 [hero title="Desktop Notification" tagline="Browser native desktop notifications with permission handling and event callbacks" align="center"][/hero]
 
+## Notification builder
+
+[showcase-demo id="showcase/elements/notification/builder" title="Notification builder" /]
+
+Set `requestPermission: false` to use only an existing grant. The default remains automatic permission handling. Opt into `fallback: true` to show the title and body as plain text in a toast when desktop delivery fails. Native failures still call `onError`. Set `requireInteraction: true` for a persistent fallback. Calling `close()` cancels pending delivery or dismisses the active message.
+
 ## Overview
 
 DesktopNotification provides a clean API wrapper around the browser's native Notification API, enabling desktop push notifications with proper permission handling, event callbacks, and instance management.

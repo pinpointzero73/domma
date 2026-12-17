@@ -6602,8 +6602,10 @@ domma-tooltip {
     pointer-events: auto;
     display: flex;
     align-items: center;
-    min-width: 250px;
-    max-width: 350px;
+    box-sizing: border-box;
+    min-width: min(250px, 100vw - 2rem);
+    max-width: min(350px, 100vw - 2rem);
+    overflow-wrap: anywhere;
     padding: 1rem;
     background-color: var(--dm-surface);
     color: var(--dm-text);

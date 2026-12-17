@@ -32,6 +32,9 @@ export function showToast(message: string | Node | ToastOptions, options?: Toast
  * @property {ToastAction[]} [actions] - Action buttons
  * @property {ToastAction} [action] - One action button (used when `actions` is empty)
  * @property {number} [maxToasts=5] - Maximum number of toasts on screen; the oldest closes
+ * @property {boolean} [queue=false] - Wait for space instead of replacing the oldest toast
+ * @property {string} [groupKey] - Combine repeated text messages under one key
+ * @property {number} [progress] - Task progress from 0 to 100 instead of countdown
  * @property {string} [className] - Extra classes on the toast
  * @property {((toast: ToastInstance) => void)|null} [onShow] - When the toast shows
  * @property {((toast: ToastInstance) => void)|null} [onClose] - After the exit animation, just before removal
@@ -85,17 +88,26 @@ export class Toast extends Component {
     _remaining: number;
     _started: number;
     _paused: boolean;
+    _holds: Set<any>;
+    _count: number;
     _render(): void;
     _titleEl: HTMLDivElement | undefined;
     _messageEl: HTMLDivElement | undefined;
     _actionsEl: HTMLDivElement | undefined;
     _bar: HTMLDivElement | null | undefined;
+    _createBar(): void;
+    /** @param {number} percent */
+    setProgress(percent: number): this;
+    getCount(): number;
+    _repeat(message: any): this;
     _writeMessage(): void;
     _renderActions(): void;
     _bind(): void;
     _startTimer(): void;
-    _pause(): void;
-    _resume(): void;
+    _pause(reason?: string): void;
+    _resume(reason?: string): void;
+    _limit(): number;
+    isQueued(): boolean;
     /**
      * Put the toast on screen (E.toast() does this).
      * @returns {this}
@@ -106,6 +118,8 @@ export class Toast extends Component {
      * @returns {this}
      */
     close(): this;
+    _dismiss(): this;
+    _exit: number | undefined;
     /**
      * Permanent alias of open(), by name.
      * @returns {this}
@@ -241,6 +255,18 @@ export type ToastOptions = {
      * - Maximum number of toasts on screen; the oldest closes
      */
     maxToasts?: number | undefined;
+    /**
+     * - Wait for space instead of replacing the oldest toast
+     */
+    queue?: boolean | undefined;
+    /**
+     * - Combine repeated text messages under one key
+     */
+    groupKey?: string | undefined;
+    /**
+     * - Task progress from 0 to 100 instead of countdown
+     */
+    progress?: number | undefined;
     /**
      * - Extra classes on the toast
      */
