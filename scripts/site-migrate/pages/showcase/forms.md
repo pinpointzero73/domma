@@ -14,6 +14,12 @@ Choose a field style, layout and validation mode. The example uses local sample 
 
 [showcase-demo id="showcase/forms/builder" title="Build a profile form" /]
 
+## Ratings and repeatable text
+
+Pick a score using the mouse or arrow keys. Add a row for each suggestion and remove rows you no longer need. The score is a string from 1 to 5. Suggestions are an array of trimmed strings. Blank rows are ignored. Each repeater allows up to 20 rows of 500 characters.
+
+[showcase-demo id="showcase/forms/feedback" title="Rate an event" /]
+
 ## Navbar Card Dropdowns
 
 Choose **Hybrid** to reveal a required office city. Switch to **Remote** and the city drops out of the submitted values. The second dropdown stays open as you tick several contract types. Click the bar again or press Escape to close it.

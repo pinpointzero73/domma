@@ -166,3 +166,9 @@ showcase/forms/builder
 showcase/forms/card-dropdowns
 showcase/forms/registration-wizard
 showcase/forms/domma-forms-reference
+showcase/forms/feedback
+pages/showcase/elements/dialog.md
+showcase/elements/dialog/builder
+showcase/elements/dialog/prompt-dialog-email
+showcase/elements/dialog/custom-button-text
+showcase/elements/dialog/static-methods

@@ -3,7 +3,7 @@
  * Schema-driven form generation with automatic validation and binding
  */
 
-import {cardField, enhanceInput, errorSummary} from './form-controls.js';
+import {repeatText, cardField, enhanceInput, errorSummary} from './form-controls.js';
 import {utils} from './utils.js';
 import {models} from './models.js';
 import {elements} from './elements.js';
@@ -22,7 +22,8 @@ let fieldSequence = 0;
  * `boolean`/`checkbox` are one checkbox; `select`/`radio`/`checkbox-group`/`multiselect`/`chooser` take `options`;
  * `slider` is an E.rangeSlider (as is `range` with `formConfig.slider`); `dropzone` is an E.dropzone (value: File[]);
  * `signature` is an E.signature pad (value: base64 PNG).
- * @typedef {'string'|'email'|'password'|'number'|'integer'|'float'|'boolean'|'checkbox'|'date'|'datetime'|'time'|'url'|'tel'|'color'|'range'|'file'|'hidden'|'signature'|'select'|'multiselect'|'card-dropdown'|'textarea'|'radio'|'checkbox-group'|'chooser'|'slider'|'dropzone'|(string & {})} FormFieldType
+ * `rating` returns a string from 1 to 5. `repeater` returns up to 20 text rows.
+ * @typedef {'string'|'email'|'password'|'number'|'integer'|'float'|'boolean'|'checkbox'|'date'|'datetime'|'time'|'url'|'tel'|'color'|'range'|'file'|'hidden'|'signature'|'select'|'multiselect'|'rating'|'repeater'|'card-dropdown'|'textarea'|'radio'|'checkbox-group'|'chooser'|'slider'|'dropzone'|(string & {})} FormFieldType
  */
 
 /**
@@ -664,6 +665,10 @@ export class Forma {
         const rows = formConfig.rows || 3;
         return this._wrapAddons(`<textarea ${attrString} rows="${this.utils.escapeHtml(rows)}">${this.utils.escapeHtml(value)}</textarea>`, formConfig);
 
+      case 'repeater':
+        return `<div class="dm-repeater" role="group" aria-label="${this.utils.escapeHtml(fieldDef.label || fieldName)}" data-repeat><input type="hidden" ${attrString}><div></div><button type="button" class="btn btn-secondary">Add another</button></div>`;
+      case 'rating':
+        return this._buildRadioGroup(fieldName, {type, label:fieldDef.label, options:[1,2,3,4,5].map(n => ({value:String(n), label:n + ' ★'}))}, attrs, String(value));
       case 'radio':
         return this._buildRadioGroup(fieldName, fieldDef, attrs, value);
 
@@ -720,7 +725,7 @@ export class Forma {
    */
   _inputExtras(type, fieldDef) {
     const fc = fieldDef.formConfig || {};
-    if (/^(select|multiselect|radio|checkbox-group|chooser|checkbox|boolean|file|signature|hidden|slider|range|dropzone)$/.test(type)) return null;
+    if (/^(select|multiselect|radio|rating|repeater|checkbox-group|chooser|checkbox|boolean|file|signature|hidden|slider|range|dropzone)$/.test(type)) return null;
     const inputType = type === 'textarea' ? 'textarea' : (Forma.inputTypes[type] || 'text');
     const out = {};
     if (fc.reveal && inputType === 'password') out.reveal = true;
@@ -850,7 +855,7 @@ export class Forma {
   _buildRadioGroup(fieldName, fieldDef, attrs, currentValue) {
     const options = fieldDef.options || [];
     const esc = (v) => this.utils.escapeHtml(v);
-    let html = `<div class="domma-radio-group" role="radiogroup">`;
+    let html = `<div class="domma-radio-group${fieldDef.type === 'rating' ? ' dm-rating' : ''}" role="radiogroup" aria-label="${esc(fieldDef.label || fieldName)}">`;
 
     for (const option of options) {
       if (option == null) continue;
@@ -1006,6 +1011,11 @@ export class Forma {
       });
     }, {signal});
 
+    this._repeats = Object.create(null);
+    for (const box of formElement.querySelectorAll('[data-repeat]')) {
+      const name = box.querySelector('input').name;
+      this._repeats[name] = repeatText(box, this._initialValue(name), signal);
+    }
     this._cards = {};
     for (const select of formElement.querySelectorAll('select[data-card-field]')) {
       const def = this.schema[select.name];
@@ -1234,6 +1244,7 @@ export class Forma {
     }
     Object.keys(this.errors).forEach((name) => this.clearFieldError(name));
     this.touched.clear();
+    for (const [name, repeat] of Object.entries(this._repeats || {})) repeat.setValue(this._initialValue(name));
     for (const [name, card] of Object.entries(this._cards || {})) card.setValue(this._initialValue(name));
     for (const signature of Object.values(this._signatures || {})) signature.clear(true);
     this.formElement?.querySelectorAll('input, textarea').forEach(el => {
@@ -1253,6 +1264,7 @@ export class Forma {
   destroy() {
     this._events?.abort();
     if (mounted.get(this._container) === this) mounted.delete(this._container);
+    this._repeats = null;
     this._destroyFieldControls('_cards');
     this._destroyFieldControls('_choosers');
     this._destroyFieldControls('_signatures');
@@ -1359,7 +1371,8 @@ export class Forma {
     this.data = {...this.data, ...data};
     if (this.model) this.model.set(data);
     for (const [name, value] of Object.entries(data)) {
-      if (this._cards?.[name]) this._cards[name].setValue(value);
+      if (this._repeats?.[name]) this._repeats[name].setValue(value);
+      else if (this._cards?.[name]) this._cards[name].setValue(value);
       else if (this._sliders?.[name]) this._sliders[name].setValue(value, {silent:true});
       else if (this._choosers?.[name]) this._choosers[name].setValue(value);
       else if (!this._dropzones?.[name] && !this._signatures?.[name]) {
@@ -1528,6 +1541,7 @@ export class Forma {
    * @returns {any}
    */
   _getFieldValueByName(fieldName) {
+    if (this._repeats?.[fieldName]) return this._repeats[fieldName].getValue();
     if (this._cards?.[fieldName]) return this._cards[fieldName].getValue();
     if (this.schema[fieldName]?.type === 'checkbox-group' && this.formElement) {
       return Array.from(this._group(fieldName)?.querySelectorAll('input:checked') || [], el => el.value);

@@ -4073,6 +4073,14 @@ class CookieConsent extends Component {
  * @property {string} [inputPlaceholder=''] - Prompt: input placeholder
  * @property {string} [inputValue=''] - Prompt: initial value
  * @property {string} [inputType='text'] - Prompt: input type
+ * @property {string} [inputLabel] - Visible prompt label
+ * @property {boolean} [inputRequired=false] - Prompt: reject empty and invalid native input
+ * @property {string} [confirmPhrase] - Confirm: type this exact text to enable the action
+ * @property {(value:string) => string|boolean|void|Promise<string|boolean|void>} [validate] - Prompt: return a message or false to stay open
+ * @property {(value:string|boolean|undefined) => string|boolean|void|Promise<string|boolean|void>} [beforeConfirm] - Check or save before resolving. Return false or a message to retry
+ * @property {string} [busyText] - Action label while waiting
+ * @property {string} [errorText] - Safe fallback when a callback throws or returns false
+ * @property {'small'|'medium'|'large'|'xl'} [size] - Width preset
  * @property {boolean} [animation=true]
  * @property {boolean} [backdrop=true]
  * @property {boolean} [backdropClose=false] - A backdrop click cancels
@@ -4088,6 +4096,7 @@ class CookieConsent extends Component {
  */
 const Dialog = {
     _container: null,
+    _sequence: 0,
     // Open dialogs ({overlay, handler}), oldest first; only the top one answers.
     _stack: [],
 
@@ -4131,12 +4140,18 @@ const Dialog = {
         const container = this._ensureContainer();
 
         return new Promise((resolve) => {
+            const id = 'dm-question-' + (++Dialog._sequence);
+            const phrase = type === 'confirm' && typeof opts.confirmPhrase === 'string' ? opts.confirmPhrase : '';
+            const animate = opts.animation && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            const opener = document.activeElement;
             // Create dialog elements
             const overlay = document.createElement('div');
-            overlay.className = `dm-dialog-overlay${opts.animation ? ' dm-dialog-animate' : ''}`;
+            overlay.className = `dm-dialog-overlay${animate ? ' dm-dialog-animate' : ''}`;
 
             const dialog = document.createElement('div');
             dialog.className = `dm-dialog dm-dialog-${type}${opts.className ? ' ' + opts.className : ''}`;
+            if (!opts.backdrop) overlay.classList.add('dm-dialog-clear');
+            if (['small','medium','large','xl'].includes(opts.size)) dialog.classList.add('dm-dialog-' + opts.size);
             dialog.setAttribute('role', 'dialog');
             dialog.setAttribute('aria-modal', 'true');
 
@@ -4154,23 +4169,26 @@ const Dialog = {
                 html += `<p class="dm-dialog-message">${safeMessage}</p>`;
             }
 
-            if (type === 'prompt') {
-                const safePlaceholder = escapeHtml(opts.inputPlaceholder || '');
-                const safeValue = escapeHtml(opts.inputValue || '');
-                html += `<input type="${opts.inputType}" class="dm-dialog-input form-input" placeholder="${safePlaceholder}" value="${safeValue}">`;
+            if (type === 'prompt' || phrase) {
+                const label = phrase ? 'Type “' + phrase + '” to confirm' : opts.inputLabel;
+                if (label) html += `<label class="form-label" for="${id}-input">${escapeHtml(label)}</label>`;
+                const placeholder = escapeHtml(phrase ? '' : opts.inputPlaceholder);
+                const value = escapeHtml(phrase ? '' : opts.inputValue);
+                const inputType = phrase ? 'text' : escapeHtml(opts.inputType);
+                html += `<input id="${id}-input" type="${inputType}" class="dm-dialog-input form-input" placeholder="${placeholder}" value="${value}" aria-describedby="${id}-error">`;
             }
-
+            html += `<div id="${id}-error" class="dm-dialog-error" role="alert" hidden></div>`;
             html += '</div>';
 
             // Footer with buttons
             html += '<div class="dm-dialog-footer">';
 
             if (type === 'confirm' || type === 'prompt') {
-                html += `<button type="button" class="btn btn-outline dm-dialog-cancel">${opts.cancelText}</button>`;
+                html += `<button type="button" class="btn btn-outline dm-dialog-cancel">${sanitizeModule.sanitise(String(opts.cancelText), {preset:'basic'})}</button>`;
             }
 
             const confirmVariant = opts.danger ? 'btn-danger' : 'btn-primary';
-            html += `<button type="button" class="btn ${confirmVariant} dm-dialog-confirm">${opts.confirmText}</button>`;
+            html += `<button type="button" class="btn ${confirmVariant} dm-dialog-confirm">${sanitizeModule.sanitise(String(opts.confirmText), {preset:'basic'})}</button>`;
             html += '</div></div>';
 
             dialog.innerHTML = html;
@@ -4181,6 +4199,21 @@ const Dialog = {
             const confirmBtn = dialog.querySelector('.dm-dialog-confirm');
             const cancelBtn = dialog.querySelector('.dm-dialog-cancel');
             const input = dialog.querySelector('.dm-dialog-input');
+
+            const heading = dialog.querySelector('.dm-dialog-title');
+            const message = dialog.querySelector('.dm-dialog-message');
+            const error = dialog.querySelector('.dm-dialog-error');
+            if (heading) heading.id = id + '-title';
+            if (message) message.id = id + '-message';
+            if (heading || message) dialog.setAttribute('aria-labelledby', (heading || message).id);
+            else dialog.setAttribute('aria-label', type);
+            if (heading && message) dialog.setAttribute('aria-describedby', message.id);
+            if (input && !phrase && !opts.inputLabel) {
+                if (message || heading) input.setAttribute('aria-labelledby', (message || heading).id);
+                else input.setAttribute('aria-label', opts.inputPlaceholder || 'Answer');
+            }
+            if (input && opts.inputRequired) input.required = true;
+            if (phrase) confirmBtn.disabled = true;
 
             // Tab stays in the dialog until it is answered. Started before anything inside
             // takes focus (select() below does, in Chrome), so it knows where to hand focus
@@ -4202,7 +4235,11 @@ const Dialog = {
             // stray Enter or Space never throws anything away.
             const focusTarget = input || (opts.danger && cancelBtn) || confirmBtn;
             // Not once answered: focus has gone back to where it was by then.
-            setTimeout(() => { if (!settled) focusTarget?.focus(); }, 50);
+            const focusTimer = setTimeout(() => {
+                if (!settled && !busy && Dialog._topHandler() === handleKeydown && !dialog.contains(document.activeElement)) {
+                    focusTarget?.focus();
+                }
+            }, 50);
 
             // Select input text if present
             if (input) {
@@ -4212,16 +4249,21 @@ const Dialog = {
 
             // Cleanup function - settles once, whichever way the dialog closes
             let settled = false;
+            let busy = false;
             let detachKeys = () => {};
             const cleanup = (result) => {
                 if (settled) return;
                 settled = true;
+                clearTimeout(focusTimer);
+                const restore = Dialog._topHandler() === handleKeydown && opts.returnFocus !== false && opts.returnFocus !== 'false';
                 detachKeys();
                 if (trap) {
-                    trap.deactivate({returnFocus: opts.returnFocus !== false && opts.returnFocus !== 'false'});
+                    trap.deactivate({returnFocus: restore});
                     trap.destroy();
                 }
-                if (opts.animation) {
+                if (!trap && restore && opener?.isConnected) opener.focus?.();
+                if (animate) {
+                    overlay.inert = true;
                     overlay.classList.add('dm-dialog-closing');
                     setTimeout(() => {
                         overlay.remove();
@@ -4234,17 +4276,59 @@ const Dialog = {
             };
 
             // Event handlers
-            const handleConfirm = () => {
-                if (type === 'prompt') {
-                    cleanup(input.value);
-                } else if (type === 'confirm') {
-                    cleanup(true);
-                } else {
-                    cleanup(undefined);
+            const originalLabel = confirmBtn.innerHTML;
+            const setBusy = value => {
+                busy = value;
+                dialog.setAttribute('aria-busy', String(value));
+                confirmBtn.disabled = value || (!!phrase && input.value !== phrase);
+                if (cancelBtn) cancelBtn.disabled = value;
+                if (input) input.readOnly = value;
+                if (value) confirmBtn.textContent = opts.busyText || 'Working…';
+                else confirmBtn.innerHTML = originalLabel;
+            };
+            const clearError = () => {
+                error.hidden = true;
+                error.textContent = '';
+                input?.removeAttribute('aria-invalid');
+                if (phrase) confirmBtn.disabled = busy || input.value !== phrase;
+            };
+            input?.addEventListener('input', clearError);
+            const retry = reason => {
+                if (busy) setBusy(false);
+                error.textContent = typeof reason === 'string' && reason ? reason : opts.errorText || 'Please try again.';
+                error.hidden = false;
+                input?.setAttribute('aria-invalid', 'true');
+                if (Dialog._topHandler() === handleKeydown) (input || confirmBtn).focus();
+            };
+            const handleConfirm = async () => {
+                if (settled || busy || Dialog._topHandler() !== handleKeydown) return;
+                clearError();
+                if (phrase && input.value !== phrase) return;
+                if (input && opts.inputRequired && (!input.value.trim() || !input.validity.valid)) {
+                    retry(input.validationMessage || opts.errorText || 'Enter a value.');
+                    return;
                 }
+                const result = type === 'prompt' ? input.value : type === 'confirm' ? true : undefined;
+                const checks = [type === 'prompt' && opts.validate, opts.beforeConfirm];
+                for (const check of checks) {
+                    if (typeof check !== 'function') continue;
+                    if (!busy) setBusy(true);
+                    try {
+                        const outcome = await check(result);
+                        if (outcome === false || (typeof outcome === 'string' && outcome)) {
+                            retry(outcome);
+                            return;
+                        }
+                    } catch {
+                        retry(false);
+                        return;
+                    }
+                }
+                cleanup(result);
             };
 
             const handleCancel = () => {
+                if (settled || busy || Dialog._topHandler() !== handleKeydown) return;
                 if (type === 'prompt') {
                     cleanup(null);
                 } else {
@@ -4295,7 +4379,8 @@ const Dialog = {
                 e.stopImmediatePropagation();
             };
             const handleKeydown = (e) => {
-                if (Dialog._topHandler() !== handleKeydown) return;
+                if (Dialog._topHandler() !== handleKeydown || e.isComposing || e.keyCode === 229) return;
+                if (busy && (e.key === 'Enter' || e.key === 'Escape')) return consume(e);
                 if (!e.repeat) freshKeys.add(e.key);
                 if (e.key === 'Escape') {
                     consume(e);
@@ -4304,10 +4389,10 @@ const Dialog = {
                     // A held Enter from before the dialog opened is not an answer.
                     if (e.repeat && !freshKeys.has('Enter')) return;
                     // A focused dialog button answers for itself (Enter on Cancel cancels).
-                    if (typeof e.target?.closest === 'function' && e.target.closest('button') && dialog.contains(e.target)) return;
+                    if (typeof e.target?.closest === 'function' && e.target.closest('button, a[href]') && dialog.contains(e.target)) return;
                     // A destructive confirm is answered only through a focused
                     // button; a stray Enter is kept from the page but does nothing.
-                    if (opts.danger && type === 'confirm') {
+                    if ((opts.danger || phrase) && type === 'confirm') {
                         consume(e);
                         return;
                     }

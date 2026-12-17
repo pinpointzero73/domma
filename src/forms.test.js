@@ -478,3 +478,18 @@ describe('Form reset and validation timing', () => {
         expect(f.errors).toEqual({});
     });
 });
+
+it('round trips ratings and repeated text through a wizard step', () => {
+    const fields = {guests:{type:'repeater', required:true}, score:{type:'rating',required:true}};
+    const api = F.wizard(host, {schema:{steps:[{fields},{fields:STEP_FIELDS}]}});
+    expect(api.validate()).toBe(false);
+    host.querySelector('[data-repeat] input[type=text]').value = 'Ada';
+    host.querySelector('[data-repeat] > button').click();
+    host.querySelectorAll('[data-repeat] input[type=text]')[1].value = 'Jo';
+    host.querySelector('[name=score][value="4"]').click();
+    host.querySelector('.wizard-next').click();
+    expect(api.getStepData()).toMatchObject({guests:['Ada','Jo'],score:'4'});
+    host.querySelector('.wizard-prev').click();
+    expect(host.querySelectorAll('[data-repeat] input[type=text]')[1].value).toBe('Jo');
+    api.destroy();
+});
