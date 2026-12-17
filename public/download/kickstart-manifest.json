@@ -1,6 +1,6 @@
 {
-  "version": "1.11.0",
-  "generated": "2026-12-17T13:02:30.475Z",
+  "version": "1.12.0",
+  "generated": "2026-12-17T13:11:34.712Z",
   "spa": [
     {
       "source": "kickstart-files/spa/.claude/memory/MEMORY.md",
