@@ -1,3 +1,10 @@
+### v1.15.0 - Cards, navigation, loading and date controls (2026-12-17)
+
+- Add optional panel actions, height controls and keyboard-friendly reordering. Respect saved expanded states.
+- Pin favourite sidebar links, reveal the active section and expose current navigation to screen readers. Prevent duplicate click handlers after item changes.
+- Show a completion percentage and track concurrent promises with Loader. Prevent late skeleton responses from replacing newer content.
+- Add calendar ranges, presets, localised names and translated controls. Improve keyboard focus and month navigation. Introduce a native time picker with bounds and suggested times.
+
 ### v1.14.0 - Toasts and Notifications (2026-12-17)
 
 - Queue messages, group repeated text updates and show task progress. Pause auto-dismiss during keyboard interaction.

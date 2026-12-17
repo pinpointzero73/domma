@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.15.0",
+      "title": "Cards, navigation, loading and date controls",
+      "description": "Try the [panel controls](/showcase/elements/card), [navigation favourites](/showcase/sidebar), [loading states](/showcase/elements/loader) and [date and time builder](/showcase/elements/forms). Each builder includes a working example and code you can copy.",
+      "date": "2026-12-17"
+    },
+    {
       "year": "v1.14.0",
       "title": "Toasts and Notifications",
       "description": "Try an upload, undo an archive or queue messages in the [Toast builder](/showcase/elements/toast). The [Notification builder](/showcase/elements/notification) demonstrates in-page fallback without asking for permission.",
@@ -763,5 +769,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.14.0"
+  "latestVersion": "v1.15.0"
 }
