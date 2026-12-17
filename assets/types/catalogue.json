@@ -4308,6 +4308,30 @@
       }
     },
     "PopoverOptions": {
+      "load": {
+        "kind": "function",
+        "doc": "Load fresh text or a node on open"
+      },
+      "loadingText": {
+        "kind": "string",
+        "doc": "Pending message"
+      },
+      "errorText": {
+        "kind": "string",
+        "doc": "Message after a failed load"
+      },
+      "onLoadError": {
+        "kind": "function",
+        "doc": "Handle load errors"
+      },
+      "actionErrorText": {
+        "kind": "string",
+        "doc": "Inline message for a rejected action"
+      },
+      "onActionError": {
+        "kind": "function",
+        "doc": "Handle a failed action"
+      },
       "content": {
         "kind": "string",
         "kinds": [
@@ -6359,6 +6383,30 @@
       }
     },
     "TooltipOptions": {
+      "load": {
+        "kind": "function",
+        "doc": "Load fresh text or a node on open"
+      },
+      "loadingText": {
+        "kind": "string",
+        "doc": "Pending message"
+      },
+      "errorText": {
+        "kind": "string",
+        "doc": "Message after a failed load"
+      },
+      "onLoadError": {
+        "kind": "function",
+        "doc": "Handle load errors"
+      },
+      "touch": {
+        "kind": "boolean",
+        "doc": "Toggle a hover tooltip by tapping its trigger"
+      },
+      "flip": {
+        "kind": "boolean",
+        "doc": "Try other sides when the preferred side is full"
+      },
       "content": {
         "kind": "string",
         "kinds": [
@@ -6371,6 +6419,7 @@
       "position": {
         "kind": "enum",
         "values": [
+          "auto",
           "top",
           "bottom",
           "left",
@@ -6381,6 +6430,7 @@
       "placement": {
         "kind": "enum",
         "values": [
+          "auto",
           "top",
           "bottom",
           "left",

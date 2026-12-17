@@ -8,6 +8,37 @@ sortOrder: 50
 
 [hero title="Popover" tagline="Rich panels anchored to a trigger - a title, content, even a form - that open by click, hover or focus, flip to stay on screen, and take the keyboard with them" align="center"][/hero]
 
+## Popover builder
+
+Open the delivery note, edit it and try a failed save. Use Retry after a failed load. Focus Help and press Escape to dismiss the nested hint while keeping the form open.
+
+[showcase-demo id="showcase/elements/popover/builder" title="Popover builder" /]
+
+### Save without losing edits
+
+```js
+const form = document.querySelector('#note-form');
+const pop = E.popover('#edit-note', {
+    title: 'Delivery note',
+    content: form,
+    dismissible: true,
+    actionErrorText: 'Could not save your note. Please try again.'
+});
+form.addEventListener('submit', event => {
+    event.preventDefault();
+    pop.runAction(async (_, signal) => {
+        const response = await fetch('/delivery-note', {
+            method: 'POST', body: new FormData(form), signal
+        });
+        if (!response.ok) throw Error('Save failed');
+    }, true);
+});
+```
+
+`runAction` accepts one task at a time. Its second argument requests closing after success. Return `false` for a correction or throw to show the inline retry message. The form stays mounted after failure. Closing aborts the signal and prevents late results from closing a reopened panel. Aborting a request cannot undo a change already processed by the server.
+
+For on-demand content, set `load` to a function receiving `{target, signal}`. It runs on each open and on `reload()`. It takes precedence over static content and can return text or a DOM node. Loaded strings always render as text. Dialog popovers offer Retry after a failed load. Hover-only hints stay non-interactive.
+
 ## Overview
 
 `E.popover()` anchors a floating panel to a trigger. Where a tooltip holds a line of text and vanishes as the pointer leaves, a popover holds whatever you give it - a title, paragraphs, links, a small form - and stays open until it is dismissed. It is what help icons, "quick edit" panels and profile cards are made of.
@@ -272,6 +303,12 @@ A click popover is `role="dialog"`, labelled by its title, and its trigger carri
 [table striped="true"]
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
+| `load` | function | unset | Load text or a node on open |
+| `loadingText` | string | Loading… | Pending message |
+| `errorText` | string | built in | Load failure message |
+| `onLoadError` | function | unset | Receives the error and popover |
+| `actionErrorText` | string | built in | Inline message after a rejected action |
+| `onActionError` | function | unset | Receives the error and popover |
 | `content` | string \| Node \| Function | `''` | Text, a DOM node, or `(popover) =>` either, called on every open |
 | `title` | string \| Node \| Function | `''` | Heading; empty for none |
 | `html` | boolean | `false` | Treat string content and title as HTML, sanitised |
@@ -305,6 +342,9 @@ A click popover is `role="dialog"`, labelled by its title, and its trigger carri
 | --- | --- |
 | `show({focus})` | Open; `focus` overrides `autoFocus` once |
 | `hide({returnFocus})` | Close; focus returns to the trigger by default only when it was inside the panel |
+| `reload()` | Refresh an open panel, cancelling an earlier load |
+| `isBusy()` | Check for a pending load or action |
+| `runAction(task, close)` | Run a guarded action and return a promise for its success |
 | `toggle()` | Open or close |
 | `isOpen()` | Whether it is open |
 | `setContent(content)` | Replace the content (repositions when open) |

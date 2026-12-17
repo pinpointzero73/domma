@@ -13,6 +13,12 @@ export function tooltipsFor(elements: Element[], options?: TooltipOptions): Tool
  */
 /**
  * @typedef {object} TooltipOptions
+ * @property {(request: {target:HTMLElement, signal:AbortSignal}) => string|Node|Promise<string|Node>} [load] - Load fresh text or a node on open
+ * @property {string} [loadingText] - Pending message
+ * @property {string} [errorText] - Message after a failed load
+ * @property {(error:unknown) => void} [onLoadError] - Handle load errors
+ * @property {boolean} [touch=false] - Toggle a hover tooltip by tapping its trigger
+ * @property {boolean} [flip=true] - Try other sides when the preferred side is full
  * @property {string|Node|((target: HTMLElement) => string|Node)} [content] - Tooltip content (falls back to data-tooltip, then title)
  * @property {import('../elements.js').TooltipPosition} [position='top'] - Position relative to element (flips when there is no room)
  * @property {import('../elements.js').TooltipPosition} [placement] - Alias of `position`
@@ -66,12 +72,17 @@ export class Tooltip extends Component {
     _title: string | null | undefined;
     _content(): any;
     _bindTrigger(): void;
+    _touching: boolean | undefined;
+    _hovered: boolean | undefined;
     _clear(name: any): void;
     _make(): void;
     _write(): void;
     _unmake(): void;
     /** Place the bubble beside the target, flipping to the other side when it would leave the viewport. */
     _place(): void;
+    _outside: (event: any) => void;
+    _unbindOpen(): void;
+    _observer: ResizeObserver | null | undefined;
     _onScroll: () => void;
     /**
      * Show the tooltip (after `delay`).
@@ -108,6 +119,8 @@ export class Tooltip extends Component {
     isVisible(): boolean;
     /** @returns {boolean} */
     isOpen(): boolean;
+    /** Refresh a visible tooltip, cancelling an unfinished load. */
+    reload(): this;
     /**
      * Update tooltip content.
      * @param {TooltipOptions['content']} content
@@ -125,6 +138,7 @@ export class Tooltip extends Component {
      */
     setOptions(newOptions?: TooltipOptions): this;
     _applyOptions(): void;
+    _destroyed: boolean | undefined;
 }
 export default Tooltip;
 /**
@@ -135,6 +149,33 @@ export type TooltipDelay = {
     hide?: number | undefined;
 };
 export type TooltipOptions = {
+    /**
+     * - Load fresh text or a node on open
+     */
+    load?: ((request: {
+        target: HTMLElement;
+        signal: AbortSignal;
+    }) => string | Node | Promise<string | Node>) | undefined;
+    /**
+     * - Pending message
+     */
+    loadingText?: string | undefined;
+    /**
+     * - Message after a failed load
+     */
+    errorText?: string | undefined;
+    /**
+     * - Handle load errors
+     */
+    onLoadError?: ((error: unknown) => void) | undefined;
+    /**
+     * - Toggle a hover tooltip by tapping its trigger
+     */
+    touch?: boolean | undefined;
+    /**
+     * - Try other sides when the preferred side is full
+     */
+    flip?: boolean | undefined;
     /**
      * - Tooltip content (falls back to data-tooltip, then title)
      */

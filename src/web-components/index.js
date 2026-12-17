@@ -41,9 +41,9 @@ const SHELLS = {
     },
     'domma-tooltip': {
         make: (el, o) => new Tooltip(el, o),
-        attrs: ['content', 'position', 'placement', 'trigger', 'delay', 'hide-delay', 'animation', 'offset', 'html', 'visible', 'max-width'],
+        attrs: ['content', 'position', 'placement', 'trigger', 'delay', 'hide-delay', 'animation', 'offset', 'html', 'visible', 'max-width', 'touch', 'flip'],
         numbers: ['delay', 'hideDelay', 'offset'],
-        methods: ['show', 'hide', 'toggle', 'isVisible', 'setContent', 'setPosition']
+        methods: ['show', 'hide', 'toggle', 'isVisible', 'setContent', 'setPosition', 'reload']
     },
     'domma-loader': {
         make: (el, o) => new Loader(el, o),

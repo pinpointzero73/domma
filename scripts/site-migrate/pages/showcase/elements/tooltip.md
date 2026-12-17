@@ -8,6 +8,31 @@ sortOrder: 50
 
 [hero title="Tooltip" tagline="Display contextual information on hover, focus, or click with smart positioning and auto-adjustment" align="center"][/hero]
 
+## Tooltip builder
+
+Try the delivery estimate with a mouse, keyboard or touch screen. Change the opening and closing delays independently. Enable a failed request and reopen the hint to retry.
+
+[showcase-demo id="showcase/elements/tooltip/builder" title="Tooltip builder" /]
+
+### Touch and on-demand hints
+
+```js
+const hint = E.tooltip('#delivery', {
+    position: 'auto',
+    touch: true,
+    delay: {show: 200, hide: 100},
+    load: async ({signal}) => {
+        const response = await fetch('/delivery-estimate.txt', {signal});
+        if (!response.ok) throw Error('Estimate unavailable');
+        return response.text();
+    }
+});
+```
+
+Tap a touch-enabled hover trigger again or tap elsewhere to dismiss. Auto placement chooses the side with the most room after measuring the hint. The arrow follows the target when the bubble shifts to fit a screen edge. The `touch` and `flip` attributes also work on `<domma-tooltip>`.
+
+Keep hints short. For a form, a retry button or longer content, use a [Popover](/showcase/elements/popover). A failed tooltip load can be retried by reopening or calling `reload()`. Loaded strings display as plain text. Closing the hint or replacing its request aborts the supplied signal.
+
 ## Overview
 
 Tooltips display contextual information when users hover over, focus on, or click an element. They're perfect for providing hints, definitions, or additional context without cluttering the interface.
@@ -164,7 +189,7 @@ if (tooltip.isVisible()) {
 
 ### Wrapper API (Backwards Compatible)
 
-Existing code continues to work unchanged! The wrapper API uses Web Components internally:
+The element API attaches to the existing trigger. It leaves the trigger in place and renders the bubble under the document body.
 
 [showcase-demo id="showcase/elements/tooltip/wrapper-api-backwards-compatible" title="Wrapper API (Backwards Compatible)" /]
 
@@ -184,7 +209,6 @@ tooltip.setContent('Updated text');
 tooltip.destroy();
 ```
 
-> **💡 Benefits of Web Components:**  **Encapsulation** - Tooltip styles isolated via Shadow DOM **Smart Positioning** - Auto-adjusts to avoid viewport edges **Standards-based** - Native browser API, future-proof **Backwards Compatible** - Existing code works without changes
 
 ## Quick Start
 
@@ -254,9 +278,16 @@ Domma.elements.tooltip('#password-help', {
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `content` | String | `''` | Tooltip text content |
-| `position` | String | `'top'` | Position: top, bottom, left, right |
-| `trigger` | String | `'hover'` | Trigger: hover, click, focus |
-| `delay` | Number | `0` | Show delay in milliseconds |
+| `position` | String | `'top'` | Choose top, bottom, left, right or auto |
+| `trigger` | String | `'hover'` | Choose hover, click, focus or manual |
+| `delay` | Number or object | `0` | Show delay in milliseconds or separate show and hide values |
+| `hideDelay` | Number | `0` | Delay before hiding |
+| `touch` | Boolean | `false` | Toggle on tap |
+| `flip` | Boolean | `true` | Consider alternate sides when space is tight |
+| `load` | Function | unset | Load text or a node on open using target and signal |
+| `loadingText` | String | Loading… | Pending message |
+| `errorText` | String | built in | Message on failure |
+| `onLoadError` | Function | unset | Receives the error and tooltip |
 | `animation` | Boolean | `true` | Enable fade animation |
 [/table]
 
@@ -265,9 +296,10 @@ Domma.elements.tooltip('#password-help', {
 [table striped="true"]
 | Method | Description |
 | --- | --- |
-| `show()` | Show tooltip immediately |
-| `hide()` | Hide tooltip immediately |
-| `toggle()` | Toggle tooltip visibility |
+| `show()` | Show using the configured delay |
+| `hide()` | Hide using the configured delay |
+| `toggle()` | Toggle visibility or cancel a pending show |
+| `reload()` | Refresh the visible hint |
 | `setContent(text)` | Update tooltip text |
 | `destroy()` | Remove tooltip and clean up |
 [/table]

@@ -1,0 +1,14 @@
+<div class="forms-lab">
+    <div class="fl-options">
+        <label>Position<select class="form-select" name="position"><option>auto</option><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label>
+        <label>Trigger<select class="form-select" name="trigger"><option>hover</option><option>focus</option><option>click</option></select></label>
+        <label>Show delay<select class="form-select" name="show"><option value="0">Instant</option><option value="300">300 ms</option><option value="800">800 ms</option></select></label>
+        <label>Hide delay<select class="form-select" name="hide"><option value="150">150 ms</option><option value="0">Instant</option><option value="500">500 ms</option></select></label>
+        <label><input type="checkbox" name="touch" checked> Tap to toggle</label>
+        <label><input type="checkbox" name="fail"> Fail first load</label>
+    </div>
+    <p>Hover, focus or tap the delivery button. Reopen after a failed load to retry. Press Escape to dismiss immediately.</p>
+    <button type="button" class="btn btn-primary launch">Delivery estimate</button>
+    <div class="fl-result" role="status"></div>
+    <details><summary>Generated JavaScript</summary><button type="button" class="btn btn-sm btn-outline copy">Copy code</button><pre><code></code></pre></details>
+</div>

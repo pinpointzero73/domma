@@ -11,6 +11,33 @@ export type PopoverTrigger = "click" | "hover" | "focus" | "manual" | (string & 
 export type PopoverContent = string | Node | ArrayLike<Node> | null | ((popover: Popover) => string | Node | ArrayLike<Node> | null);
 export type PopoverOptions = {
     /**
+     * - Load fresh text or a node on open
+     */
+    load?: ((request: {
+        target: HTMLElement;
+        signal: AbortSignal;
+    }) => string | Node | Promise<string | Node>) | undefined;
+    /**
+     * - Pending message
+     */
+    loadingText?: string | undefined;
+    /**
+     * - Message after a failed load
+     */
+    errorText?: string | undefined;
+    /**
+     * - Handle load errors
+     */
+    onLoadError?: ((error: unknown) => void) | undefined;
+    /**
+     * - Inline message for a rejected action
+     */
+    actionErrorText?: string | undefined;
+    /**
+     * - Handle a failed action
+     */
+    onActionError?: ((error: unknown) => void) | undefined;
+    /**
      * - Text (default), a Node, or a function returning either; see `html`
      */
     content?: PopoverContent | undefined;
@@ -165,6 +192,12 @@ export type PopoverStatic = {
  */
 /**
  * @typedef {object} PopoverOptions
+ * @property {(request: {target:HTMLElement, signal:AbortSignal}) => string|Node|Promise<string|Node>} [load] - Load fresh text or a node on open
+ * @property {string} [loadingText] - Pending message
+ * @property {string} [errorText] - Message after a failed load
+ * @property {(error:unknown) => void} [onLoadError] - Handle load errors
+ * @property {string} [actionErrorText] - Inline message for a rejected action
+ * @property {(error: unknown) => void} [onActionError] - Handle a failed action
  * @property {PopoverContent} [content] - Text (default), a Node, or a function returning either; see `html`
  * @property {PopoverContent} [title] - Heading; empty for none
  * @property {boolean} [html] - Treat string content/title as HTML, passed through Domma's sanitiser (default: false)
@@ -332,6 +365,20 @@ declare class Popover extends Component {
      * @returns {boolean}
      */
     isVisible(): boolean;
+    _cancelWork(): void;
+    _action: AbortController | null | undefined;
+    _actionError: HTMLDivElement | null | undefined;
+    /** Refresh a visible panel. A new request supersedes a pending one. */
+    reload(): this;
+    /** Whether a load or action is pending. */
+    isBusy(): boolean;
+    /**
+     * Run a form action once. Returning false keeps the panel open.
+     * @param {(popover:Popover, signal:AbortSignal) => any} task
+     * @param {boolean} [close=false] - Close on success
+     * @returns {Promise<boolean>}
+     */
+    runAction(task: (popover: Popover, signal: AbortSignal) => any, close?: boolean): Promise<boolean>;
     /**
      * Replace the content. Same types as the `content` option.
      * @param {PopoverContent} content

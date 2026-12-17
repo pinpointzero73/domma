@@ -8,10 +8,6 @@
  *
  * Differences from Tooltip that are deliberate:
  *
- *   - Nothing wraps the trigger. `E.tooltip` puts the target inside a
- *     `<domma-tooltip>` element, which moves it in the DOM and means it must
- *     already be in the document. The popover only adds attributes to the
- *     trigger and restores them on destroy().
  *   - Content is text unless you say otherwise. A string is set with
  *     textContent; a DOM node (or a function returning one) is appended; a
  *     string with `html: true` goes through Domma's sanitiser first.
@@ -34,6 +30,7 @@
  * pointer, focus leaving), bound on the first open and removed with the last.
  */
 
+import {visibleRect, loadContent, stopLoad, menuTriggers} from './components/floating.js';
 import Component, {instanceOf} from './component.js';
 import sanitizeModule from './sanitize.js';
 import FocusTrap, {tabbables} from './components/focus-trap.js';
@@ -68,15 +65,7 @@ function prefersReducedMotion() {
     }
 }
 
-function viewport() {
-    const de = document.documentElement;
-    return {
-        width: de.clientWidth || window.innerWidth || 0,
-        height: de.clientHeight || window.innerHeight || 0
-    };
-}
-
-/** Accept a selector, an element, or a Domma/jQuery-style collection. */
+/** Resolve a selector, element or collection. */
 function resolveElement(target) {
     if (!target) return null;
     if (typeof target === 'string') return document.querySelector(target);
@@ -132,12 +121,13 @@ function onDocPointerDown(e) {
 }
 
 function onDocKeyDown(e) {
-    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    if (e.defaultPrevented || e.repeat || e.isComposing || (e.key !== 'Escape' && e.key !== 'Esc')) return;
     const top = openStack[openStack.length - 1];
     if (!top || !top.options.closeOnEscape) return;
     const target = e.target;
     // Inside the panel, the panel's own listener decides - after the control
     // that has focus (an autocomplete, a date picker) had its chance at Esc.
+    if (target instanceof Element && target.closest('.domma-dropdown-menu')) return;
     if (top._panel && target instanceof Node && top._panel.contains(target)) return;
     if (target instanceof Element && target.closest(FLOATING_CHILD)) return;
     const hadFocus = top._contains(document.activeElement);
@@ -195,6 +185,12 @@ function unbindDoc() {
 
 /**
  * @typedef {object} PopoverOptions
+ * @property {(request: {target:HTMLElement, signal:AbortSignal}) => string|Node|Promise<string|Node>} [load] - Load fresh text or a node on open
+ * @property {string} [loadingText] - Pending message
+ * @property {string} [errorText] - Message after a failed load
+ * @property {(error:unknown) => void} [onLoadError] - Handle load errors
+ * @property {string} [actionErrorText] - Inline message for a rejected action
+ * @property {(error: unknown) => void} [onActionError] - Handle a failed action
  * @property {PopoverContent} [content] - Text (default), a Node, or a function returning either; see `html`
  * @property {PopoverContent} [title] - Heading; empty for none
  * @property {boolean} [html] - Treat string content/title as HTML, passed through Domma's sanitiser (default: false)
@@ -382,12 +378,14 @@ class Popover extends Component {
         if (panel.parentNode !== container) container.appendChild(panel);
 
         this._open = true;
+        panel.inert = false;
         openStack.push(this);
         bindDoc();
         this._bindOpen();
         this._setExpanded(true);
 
         panel.classList.remove('is-open');
+        if (isFn(this.options.load)) this.reload();
         this.update();
         // update() closes it again when the trigger has left the document.
         if (!this._open) return this;
@@ -434,6 +432,7 @@ class Popover extends Component {
         const returnFocus = opts.returnFocus !== undefined ? opts.returnFocus : focusInside;
 
         this._open = false;
+        this._cancelWork();
         this._parent = null;
         const idx = openStack.indexOf(this);
         if (idx > -1) openStack.splice(idx, 1);
@@ -455,6 +454,7 @@ class Popover extends Component {
         }
 
         if (panel) {
+            panel.inert = true;
             panel.classList.remove('is-open');
             const finish = () => {
                 if (this._open) return;
@@ -497,12 +497,85 @@ class Popover extends Component {
      */
     isVisible() { return this.isOpen(); }
 
+    _cancelWork() {
+        stopLoad(this);
+        this._action?.abort();
+        this._action = null;
+        this._actionError?.remove();
+        this._actionError = null;
+    }
+
+    /** Refresh a visible panel. A new request supersedes a pending one. */
+    reload() {
+        if (!this._open || this._action) return this;
+        this._cancelWork();
+        if (!isFn(this.options.load)) {
+            this._renderBody();
+            return this.update();
+        }
+        const body = this._parts.body;
+        if (body.contains(document.activeElement)) this._panel.focus({preventScroll:true});
+        const retry = this._role() === 'dialog' ? () => this.reload() : null;
+        loadContent(this, body, () => this.update(), retry).then(() => {
+            if (!this._open || this.isBusy()) return;
+            window.Domma?.icons?.scan?.(body);
+            if (document.activeElement === this._panel) this._focusInside();
+        });
+        return this;
+    }
+
+    /** Whether a load or action is pending. */
+    isBusy() { return !!(this._loading || this._action); }
+
+    /**
+     * Run a form action once. Returning false keeps the panel open.
+     * @param {(popover:Popover, signal:AbortSignal) => any} task
+     * @param {boolean} [close=false] - Close on success
+     * @returns {Promise<boolean>}
+     */
+    async runAction(task, close = false) {
+        if (!this._open || this.isBusy()) return false;
+        this._cancelWork();
+        const controller = this._action = new AbortController();
+        const panel = this._panel;
+        const busy = panel.getAttribute('aria-busy');
+        const restore = () => {
+            if (busy === null) panel.removeAttribute('aria-busy');
+            else panel.setAttribute('aria-busy', busy);
+        };
+        controller.signal.addEventListener('abort', restore, {once:true});
+        panel.setAttribute('aria-busy','true');
+        let result;
+        try {
+            result = await task(this, controller.signal);
+        } catch (error) {
+            if (controller.signal.aborted) return false;
+            const alert = this._actionError = document.createElement('div');
+            alert.setAttribute('role','alert');
+            alert.className = 'dm-popover-error';
+            alert.textContent = this.options.actionErrorText || 'Could not complete the action. Please try again.';
+            this._parts.body.append(alert);
+            this.update();
+            this._fire('actionerror', error, this);
+            return false;
+        } finally {
+            if (!controller.signal.aborted) {
+                this._action = null;
+                restore();
+            }
+        }
+        if (controller.signal.aborted || result === false) return false;
+        if (close) this.hide({returnFocus:true});
+        return true;
+    }
+
     /**
      * Replace the content. Same types as the `content` option.
      * @param {PopoverContent} content
      * @returns {this}
      */
     setContent(content) {
+        this._cancelWork();
         this.options.content = content;
         if (this._panel) {
             this._renderBody();
@@ -546,6 +619,7 @@ class Popover extends Component {
     destroy() {
         if (this._destroyed) return;
         this._destroyed = true;
+        this._cancelWork();
 
         // Close at once: an animated close would outlive the instance.
         const idx = openStack.indexOf(this);
@@ -596,7 +670,11 @@ class Popover extends Component {
             // Re-rendering moves the content out and back in, which would drop
             // focus from inside an open panel - only do it when it changed.
             const changed = this._changedKeys || [];
-            if (changed.includes('content') || changed.includes('html')) this._renderBody();
+            if (changed.includes('load') && this._open) this.reload();
+            else if (changed.includes('content') || changed.includes('html')) {
+                this._cancelWork();
+                this._renderBody();
+            }
             if (changed.includes('title') || changed.includes('html')) this._renderTitle();
             else this._label();
             if (this._open) this.update();
@@ -641,6 +719,7 @@ class Popover extends Component {
                 // Opened a moment ago by the focus or hover this click caused:
                 // the click claims it rather than closing it again.
                 if (this._open && this._openedBy !== 'click') {
+                    clearTimeout(this._timers.hide);
                     this._openedBy = 'click';
                     if (this.options.autoFocus !== false) this._focusInside();
                     return;
@@ -655,6 +734,7 @@ class Popover extends Component {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         if (this._open && this._openedBy !== 'click') {
+                            clearTimeout(this._timers.hide);
                             this._openedBy = 'click';
                             this._focusInside();
                             return;
@@ -812,6 +892,7 @@ class Popover extends Component {
         close.setAttribute('aria-label', 'Close');
         // Glyph in a child: Domma.icons.scan() replaces the element carrying data-icon.
         const glyph = document.createElement('span');
+        glyph.textContent = '×';
         glyph.setAttribute('data-icon', 'x');
         glyph.setAttribute('data-icon-size', '16');
         glyph.setAttribute('aria-hidden', 'true');
@@ -881,7 +962,8 @@ class Popover extends Component {
 
     _render() {
         this._renderTitle();
-        this._renderBody();
+        if (!isFn(this.options.load)) this._renderBody();
+        else window.Domma?.icons?.scan?.(this._panel);
     }
 
     _renderTitle() {
@@ -982,7 +1064,7 @@ class Popover extends Component {
         if (e.key === 'Escape' || e.key === 'Esc') {
             // Bubble phase: a control inside that used Esc itself (an open
             // autocomplete list, a date picker) has already said so.
-            if (e.defaultPrevented || !this.options.closeOnEscape) return;
+            if (e.defaultPrevented || e.repeat || e.isComposing || !this.options.closeOnEscape) return;
             e.preventDefault();
             e.stopPropagation();
             this.hide({returnFocus: true});
@@ -1073,6 +1155,10 @@ class Popover extends Component {
         list.push({el: window, event: 'scroll', handler: onScroll, capture: true});
         window.addEventListener('resize', schedule);
         list.push({el: window, event: 'resize', handler: schedule});
+        if (window.visualViewport) {
+            this._on(window.visualViewport, 'scroll', schedule, list);
+            this._on(window.visualViewport, 'resize', schedule, list);
+        }
 
         if (typeof ResizeObserver !== 'undefined') {
             this._resizeObserver = new ResizeObserver(schedule);
@@ -1102,6 +1188,9 @@ class Popover extends Component {
 
     _contains(node) {
         if (!node || !isNode(node)) return false;
+        const menu = node.closest?.('.domma-dropdown-menu');
+        const trigger = menu && menuTriggers.get(menu);
+        if (trigger && this._panel?.contains(trigger)) return true;
         if (this.element && this.element.contains(node)) return true;
         if (this._panel && this._panel.contains(node)) return true;
         return openStack.some((child) => child !== this && child._parent === this && child._contains(node));
@@ -1124,11 +1213,14 @@ class Popover extends Component {
         const panel = this._panel;
         const opts = this.options;
         const t = this.element.getBoundingClientRect();
-        const {width: vw, height: vh} = viewport();
+        const view = visibleRect();
+        const {width: vw, height: vh} = view;
+        panel.style.setProperty('--dm-visible-width', Math.max(1, vw - 16) + 'px');
+        panel.style.setProperty('--dm-visible-height', Math.max(1, vh - 16) + 'px');
 
         // A trigger scrolled out of view takes its panel with it rather than
         // leaving it pinned to the edge of the screen.
-        const outOfView = t.bottom < 0 || t.top > vh || t.right < 0 || t.left > vw;
+        const outOfView = t.bottom < view.top || t.top > view.bottom || t.right < view.left || t.left > view.right;
         panel.classList.toggle('is-detached', outOfView);
 
         // Measure from the corner: a fixed box with width:auto shrinks to fit
@@ -1141,10 +1233,10 @@ class Popover extends Component {
         let [side, align] = parsePlacement(opts.placement);
 
         const space = {
-            top: t.top - VIEWPORT_MARGIN,
-            bottom: vh - t.bottom - VIEWPORT_MARGIN,
-            left: t.left - VIEWPORT_MARGIN,
-            right: vw - t.right - VIEWPORT_MARGIN
+            top: t.top - view.top - VIEWPORT_MARGIN,
+            bottom: view.bottom - t.bottom - VIEWPORT_MARGIN,
+            left: t.left - view.left - VIEWPORT_MARGIN,
+            right: view.right - t.right - VIEWPORT_MARGIN
         };
         const need = (s) => (s === 'top' || s === 'bottom' ? ph : pw) + gap;
         const fits = (s) => space[s] >= need(s);
@@ -1178,8 +1270,8 @@ class Popover extends Component {
         const clamp = (value, size, limit) => (size + VIEWPORT_MARGIN * 2 > limit
             ? VIEWPORT_MARGIN
             : Math.min(Math.max(value, VIEWPORT_MARGIN), limit - size - VIEWPORT_MARGIN));
-        left = clamp(left, pw, vw);
-        top = clamp(top, ph, vh);
+        left = view.left + clamp(left - view.left, pw, vw);
+        top = view.top + clamp(top - view.top, ph, vh);
 
         panel.style.left = `${Math.round(left)}px`;
         panel.style.top = `${Math.round(top)}px`;
