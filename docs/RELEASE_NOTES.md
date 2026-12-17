@@ -1,3 +1,10 @@
+### v1.6.0 - Buttons, split actions and keyboard controls (2026-12-17)
+
+* Build a [button](https://dommajs.org/showcase/elements/button) with icons, badges, five sizes, soft, raised and pill styles. Try loading, progress, confirmation, toggle and countdown behaviours in the new builder.
+* Add a card menu to a split button and combine actions in wrapping toolbars.
+* Button groups support named values, arrow keys and visible pressed states. Opt into change notifications for setValue with notifyOnSet. Disabled options are skipped and single mode keeps one selection at most.
+* Outline labels use readable theme text. The tools bundle shares button styles with Elements.
+
 ### v1.5.0 - Navbar card dropdowns and multi-select (2026-12-15)
 
 *   Set `dropdown: 'cards'` on a navbar to group links into columns with icon tiles, descriptions, a featured panel and quick links. Nested groups expand in the mobile drawer.
