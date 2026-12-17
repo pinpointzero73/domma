@@ -180,3 +180,5 @@ pages/showcase/elements/dropdown.md
 pages/showcase/elements/context-menu.md
 showcase/elements/dropdown/builder
 showcase/elements/context-menu/builder
+showcase/elements/tabs/builder
+showcase/elements/tabs/demo

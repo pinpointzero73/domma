@@ -232,13 +232,50 @@ export type TabChangeEvent = {
 };
 export type TabsOptions = {
     /**
-     * - Initially active tab index
+     * - Initially active index, data-tab or href
      */
-    active?: number | undefined;
+    active?: string | number | undefined;
+    /**
+     * - Alias used when active is omitted
+     */
+    activeIndex?: string | number | undefined;
+    /**
+     * - Defaults to the markup's orientation
+     */
+    orientation?: "vertical" | "horizontal" | undefined;
+    /**
+     * - Select on focus movement or wait for Enter or Space
+     */
+    activation?: "manual" | "auto" | undefined;
+    /**
+     * - Layout for wide tab lists. Omit to keep existing CSS
+     */
+    overflow?: "scroll" | "wrap" | undefined;
+    /**
+     * - Remember the active tab in local storage
+     */
+    storageKey?: string | undefined;
+    /**
+     * - Return false to cancel
+     */
+    onBeforeChange?: ((event: TabChangeEvent) => boolean | void) | null | undefined;
+    /**
+     * - Load each panel on first activation
+     */
+    load?: ((request: {
+        index: number;
+        tab: HTMLElement;
+        panel: HTMLElement;
+        signal: AbortSignal;
+    }) => string | Node | void | Promise<string | Node | void>) | undefined;
+    /**
+     * - Called after a load fails
+     */
+    onLoadError?: ((error: unknown, index: number) => void) | undefined;
     /**
      * - Panel animation
      */
-    animation?: "fade" | "none" | undefined;
+    animation?: boolean | "fade" | "none" | undefined;
     /**
      * - Animation duration in ms
      */
@@ -2472,8 +2509,16 @@ import RangeSlider from './components/range-slider.js';
  */
 /**
  * @typedef {object} TabsOptions
- * @property {number} [active=0] - Initially active tab index
- * @property {'fade'|'none'} [animation='fade'] - Panel animation
+ * @property {number|string} [active=0] - Initially active index, data-tab or href
+ * @property {number|string} [activeIndex] - Alias used when active is omitted
+ * @property {'horizontal'|'vertical'} [orientation] - Defaults to the markup's orientation
+ * @property {'auto'|'manual'} [activation='auto'] - Select on focus movement or wait for Enter or Space
+ * @property {'scroll'|'wrap'} [overflow] - Layout for wide tab lists. Omit to keep existing CSS
+ * @property {string} [storageKey] - Remember the active tab in local storage
+ * @property {((event: TabChangeEvent) => boolean|void)|null} [onBeforeChange] - Return false to cancel
+ * @property {(request: {index:number, tab:HTMLElement, panel:HTMLElement, signal:AbortSignal}) => string|Node|void|Promise<string|Node|void>} [load] - Load each panel on first activation
+ * @property {(error: unknown, index: number) => void} [onLoadError] - Called after a load fails
+ * @property {'fade'|'none'|boolean} [animation='fade'] - Panel animation
  * @property {number} [animationDuration=200] - Animation duration in ms
  * @property {string} [tabSelector='.tab-item, [data-tab]'] - Selector for tab items
  * @property {string} [panelSelector='.tab-panel, [data-panel]'] - Selector for tab panels
@@ -2502,17 +2547,38 @@ declare class Tabs extends Component {
      * @param {TabsOptions} [options]
      */
     constructor(selector: string | HTMLElement, options?: TabsOptions);
-    _activeIndex: any;
+    _activeIndex: number;
+    _loaded: WeakSet<object>;
+    _requests: Map<any, any>;
+    _original: Map<any, any>;
     _init(): void;
-    _tabs: NodeListOf<any> | undefined;
-    _panels: NodeListOf<any> | undefined;
+    _panels: any[] | undefined;
+    _tabs: any[] | undefined;
+    _list: Element | undefined;
+    _vertical: boolean | undefined;
+    _observer: ResizeObserver | undefined;
+    _remember(node: any, names: any): void;
+    _resolve(value: any): any;
+    _enabled(index: any): boolean;
+    _step(from: any, delta: any): number;
+    _key(event: any, index: any): void;
+    _reveal(index: any): void;
     /**
      * Activate a tab by index, or by its `data-tab` / `href` value.
      * @param {number|string} index
      * @returns {this}
      */
     activate(index: number | string): this;
+    _changing: boolean | undefined;
     _updateState(): void;
+    _load(index: any): Promise<void>;
+    /**
+     * Request fresh content for a tab, cancelling its pending request.
+     * @param {number|string} [index] - Defaults to the active tab
+     * @returns {this}
+     */
+    reload(index?: number | string): this;
+    _destroyed: boolean | undefined;
     /**
      * The active tab index.
      * @returns {number}

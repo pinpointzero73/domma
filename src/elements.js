@@ -83,8 +83,16 @@ function firstOfMatches(instances) {
  */
 /**
  * @typedef {object} TabsOptions
- * @property {number} [active=0] - Initially active tab index
- * @property {'fade'|'none'} [animation='fade'] - Panel animation
+ * @property {number|string} [active=0] - Initially active index, data-tab or href
+ * @property {number|string} [activeIndex] - Alias used when active is omitted
+ * @property {'horizontal'|'vertical'} [orientation] - Defaults to the markup's orientation
+ * @property {'auto'|'manual'} [activation='auto'] - Select on focus movement or wait for Enter or Space
+ * @property {'scroll'|'wrap'} [overflow] - Layout for wide tab lists. Omit to keep existing CSS
+ * @property {string} [storageKey] - Remember the active tab in local storage
+ * @property {((event: TabChangeEvent) => boolean|void)|null} [onBeforeChange] - Return false to cancel
+ * @property {(request: {index:number, tab:HTMLElement, panel:HTMLElement, signal:AbortSignal}) => string|Node|void|Promise<string|Node|void>} [load] - Load each panel on first activation
+ * @property {(error: unknown, index: number) => void} [onLoadError] - Called after a load fails
+ * @property {'fade'|'none'|boolean} [animation='fade'] - Panel animation
  * @property {number} [animationDuration=200] - Animation duration in ms
  * @property {string} [tabSelector='.tab-item, [data-tab]'] - Selector for tab items
  * @property {string} [panelSelector='.tab-panel, [data-panel]'] - Selector for tab panels
@@ -117,7 +125,11 @@ class Tabs extends Component {
      */
     constructor(selector, options = {}) {
         super(selector, options);
-        this._activeIndex = this.options.active;
+        this._activeIndex = -1;
+        this._loaded = new WeakSet();
+        this._requests = new Map();
+        this._original = new Map();
+        if (options.active === undefined && options.activeIndex !== undefined) this.options.active = options.activeIndex;
         this._init();
     }
 
@@ -125,17 +137,45 @@ class Tabs extends Component {
         if (!this.element) return;
 
         const opts = this.options;
-        this._tabs = this.element.querySelectorAll(opts.tabSelector);
-        this._panels = this.element.querySelectorAll(opts.panelSelector);
-
-        // Setup ARIA roles & relationships
-        const listEl = this.element.querySelector('.tabs-list, .tab-list, .nav-tabs, [data-tab-list]') || this.element;
-        if (!listEl.hasAttribute('role')) listEl.setAttribute('role', 'tablist');
+        // A panel may carry data-tab itself or contain another complete tab set.
+        const owns = node => {
+            for (let parent = node.parentElement; parent && parent !== this.element; parent = parent.parentElement) {
+                if (parent.matches(opts.panelSelector)) return false;
+            }
+            return true;
+        };
+        this._panels = [...this.element.querySelectorAll(opts.panelSelector)].filter(owns);
+        this._tabs = [...this.element.querySelectorAll(opts.tabSelector)]
+            .filter(node => owns(node) && !node.matches(opts.panelSelector));
+        const list = [...this.element.querySelectorAll('.tabs-list, .tab-list, .tabs-nav, .nav-tabs, [data-tab-list], [role=tablist]')]
+            .find(node => owns(node) && node.contains(this._tabs[0] || null));
+        this._list = list || this.element;
+        this._vertical = opts.orientation ? opts.orientation === 'vertical' :
+            this.element.classList.contains('tabs-vertical') || this._list.getAttribute('aria-orientation') === 'vertical';
+        this._remember(this._list, ['role','aria-orientation','data-dm-overflow','data-dm-direction']);
+        if (!this._list.hasAttribute('role')) this._list.setAttribute('role', 'tablist');
+        this._list.setAttribute('aria-orientation', this._vertical ? 'vertical' : 'horizontal');
+        if (list) {
+            if (opts.overflow) list.dataset.dmOverflow = opts.overflow;
+            if (opts.orientation || this._vertical) list.dataset.dmDirection = this._vertical ? 'vertical' : 'horizontal';
+        }
+        let start = this._resolve(opts.active);
+        if (opts.storageKey) {
+            try {
+                const saved = JSON.parse(localStorage.getItem(opts.storageKey));
+                const restored = this._resolve(saved?.key ?? saved?.index);
+                if (this._enabled(restored)) start = restored;
+            } catch { /* Storage is optional. */ }
+        }
+        this._activeIndex = this._enabled(start) ? start : this._tabs.findIndex((_, i) => this._enabled(i));
 
         this._tabs.forEach((tab, index) => {
+            this._remember(tab, ['role','id','aria-controls','aria-selected','tabindex']);
             if (!tab.hasAttribute('role')) tab.setAttribute('role', 'tab');
             const panel = this._panels[index];
             if (panel) {
+                this._remember(panel, ['role','id','aria-labelledby','aria-hidden','tabindex','hidden']);
+                if (!panel.hasAttribute('tabindex')) panel.tabIndex = 0;
                 if (!panel.hasAttribute('role')) panel.setAttribute('role', 'tabpanel');
                 if (!tab.id) tab.id = 'dm-tab-' + Math.random().toString(36).substring(2, 9);
                 if (!panel.id) panel.id = 'dm-panel-' + Math.random().toString(36).substring(2, 9);
@@ -143,14 +183,109 @@ class Tabs extends Component {
                 if (!panel.hasAttribute('aria-labelledby')) panel.setAttribute('aria-labelledby', tab.id);
             }
 
+            this._addEventListener(tab, 'keydown', e => this._key(e, index));
             this._addEventListener(tab, 'click', (e) => {
                 e.preventDefault();
                 this.activate(index);
             });
         });
 
-        // Initial state
+        if (list && opts.overflow === 'scroll' && typeof ResizeObserver !== 'undefined') {
+            this._observer = new ResizeObserver(() => {
+                if (this._destroyed) return;
+                const focused = this._tabs.indexOf(document.activeElement);
+                this._reveal(focused < 0 ? this._activeIndex : focused);
+            });
+            this._observer.observe(list);
+        }
+        if (opts.activation === 'manual') {
+            this._addEventListener(this._list, 'focusout', event => {
+                if (!this._tabs.includes(event.relatedTarget)) {
+                    this._tabs.forEach((tab, i) => { tab.tabIndex = i === this._activeIndex ? 0 : -1; });
+                }
+            });
+        }
         this._updateState();
+    }
+
+    _remember(node, names) {
+        const attrs = names.map(name => [name, node.getAttribute(name)]);
+        const activeClass = this.options.activeClass;
+        const active = node.classList.contains(activeClass);
+        const styles = names.includes('aria-hidden') ?
+            ['display', 'opacity', 'transition'].map(key => [key, node.style[key]]) : [];
+        this._original.set(node, () => {
+            for (const [name, value] of attrs) {
+                if (value === null) node.removeAttribute(name);
+                else node.setAttribute(name, value);
+            }
+            if (node !== this._list) node.classList.toggle(activeClass, active);
+            for (const [key, value] of styles) node.style[key] = value;
+        });
+    }
+
+    _resolve(value) {
+        if (typeof value !== 'string') return Number.isInteger(value) ? value : -1;
+        if (!value.trim()) return -1;
+        const index = this._tabs.findIndex(tab => tab.dataset.tab === value ||
+            tab.getAttribute('href') === value || tab.getAttribute('href') === '#' + value);
+        return index >= 0 ? index : /^\d+$/.test(value) ? Number(value) : -1;
+    }
+
+    _enabled(index) {
+        const tab = this._tabs?.[index];
+        return !!tab && !tab.matches(':disabled, [disabled], .disabled, [aria-disabled="true"], [hidden]');
+    }
+
+    _step(from, delta) {
+        const count = this._tabs?.length || 0;
+        for (let n = 1; n <= count; n++) {
+            const index = (from + delta * n + count) % count;
+            if (this._enabled(index)) return index;
+        }
+        return -1;
+    }
+
+    _key(event, index) {
+        if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+            event.target !== this._tabs[index]) return;
+        const key = event.key;
+        let target;
+        if (key === 'Home') target = this._step(-1, 1);
+        else if (key === 'End') target = this._step(0, -1);
+        else if (key === 'Enter' || key === ' ') {
+            event.preventDefault();
+            this.activate(index);
+            return;
+        } else {
+            const keys = this._vertical ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+            if (!keys.includes(key)) return;
+            const rtl = !this._vertical && getComputedStyle(this._list).direction === 'rtl';
+            target = this._step(index, (key === keys[0] ? -1 : 1) * (rtl ? -1 : 1));
+        }
+        event.preventDefault();
+        if (target < 0) return;
+        if (this.options.activation !== 'manual') {
+            this.activate(target);
+            if (this._activeIndex !== target) return;
+        }
+        this._tabs.forEach((tab, i) => { tab.tabIndex = i === target ? 0 : -1; });
+        const tab = this._tabs[target];
+        tab.focus({preventScroll:true});
+        this._reveal(target);
+        const rect = tab.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > window.innerHeight || rect.left < 0 || rect.right > window.innerWidth) {
+            tab.scrollIntoView?.({block:'nearest', inline:'nearest'});
+        }
+    }
+
+    _reveal(index) {
+        const list = this._list;
+        if (!this._tabs[index] || list === this.element || this.options.overflow !== 'scroll') return;
+        const row = list.getBoundingClientRect();
+        const tab = this._tabs[index].getBoundingClientRect();
+        if (this._vertical) list.scrollTop += Math.min(0, tab.top - row.top) + Math.max(0, tab.bottom - row.bottom);
+        else list.scrollLeft += Math.min(0, tab.left - row.left) + Math.max(0, tab.right - row.right);
     }
 
     /**
@@ -159,22 +294,27 @@ class Tabs extends Component {
      * @returns {this}
      */
     activate(index) {
-        if (typeof index === 'string') {
-            const foundIndex = Array.from(this._tabs).findIndex(t => t.dataset?.tab === index || t.getAttribute('data-tab') === index || t.getAttribute('href') === index || t.getAttribute('href') === `#${index}`);
-            if (foundIndex !== -1) index = foundIndex;
-            else index = Number(index);
+        if (this._destroyed || !this._tabs) return this;
+        index = this._resolve(index);
+        if (index === this._activeIndex || !this._enabled(index)) return this;
+        const tab = this._tabs[index];
+        const change = {index, oldIndex:this._activeIndex, tab, panel:this._panels[index]};
+        if (this._changing) return this;
+        this._changing = true;
+        try {
+            if (this._fire('beforechange', change) === false || this._destroyed) return this;
+        } finally {
+            this._changing = false;
         }
-        if (index === this._activeIndex) return this;
-        if (index < 0 || index >= this._tabs.length) return this;
-
-        const opts = this.options;
-        const oldIndex = this._activeIndex;
         this._activeIndex = index;
-
+        if (this.options.storageKey) {
+            try {
+                const key = tab.dataset.tab || tab.getAttribute('href') || undefined;
+                localStorage.setItem(this.options.storageKey, JSON.stringify({key, index}));
+            } catch { /* Private browsing and quota limits do not block navigation. */ }
+        }
         this._updateState();
-
-        this._fire('change', {index, oldIndex, tab: this._tabs[index], panel: this._panels[index]});
-
+        this._fire('change', change);
         return this;
     }
 
@@ -195,9 +335,12 @@ class Tabs extends Component {
         this._panels.forEach((panel, i) => {
             const isActive = i === this._activeIndex;
             panel.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+            panel.classList.toggle(opts.activeClass, isActive);
+            if (isActive) panel.hidden = false;
             if (isActive) {
                 panel.style.display = 'block';
-                if (opts.animation === 'fade') {
+                if ((opts.animation === 'fade' || opts.animation === true) &&
+                    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
                     panel.style.opacity = '0';
                     panel.style.transition = `opacity ${opts.animationDuration}ms ease`;
                     panel.offsetHeight;
@@ -207,6 +350,77 @@ class Tabs extends Component {
                 panel.style.display = 'none';
             }
         });
+        this._reveal(this._activeIndex);
+        this._load(this._activeIndex);
+    }
+
+    async _load(index) {
+        const panel = this._panels[index];
+        const load = this.options.load;
+        if (!panel || typeof load !== 'function' || this._loaded.has(panel) || this._requests.has(panel)) return;
+        const controller = new AbortController();
+        const {signal} = controller;
+        const busy = panel.getAttribute('aria-busy');
+        const status = document.createElement('div');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Loading…';
+        panel.append(status);
+        panel.setAttribute('aria-busy', 'true');
+        const clear = () => {
+            status.remove();
+            if (busy === null) panel.removeAttribute('aria-busy');
+            else panel.setAttribute('aria-busy', busy);
+            this._requests.delete(panel);
+        };
+        this._requests.set(panel, () => { clear(); controller.abort(); });
+        try {
+            const content = await load({index, tab:this._tabs[index], panel, signal});
+            if (signal.aborted) return;
+            if (content != null) panel.replaceChildren(content);
+            this._loaded.add(panel);
+            clear();
+        } catch (error) {
+            if (signal.aborted) return;
+            clear();
+            status.setAttribute('role', 'alert');
+            status.textContent = 'Could not load this tab. ';
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'btn btn-sm';
+            retry.textContent = 'Retry';
+            retry.addEventListener('click', () => this.reload(index));
+            status.append(retry);
+            panel.append(status);
+            this._requests.set(panel, clear);
+            this._fire('loaderror', error, index);
+        }
+    }
+
+    /**
+     * Request fresh content for a tab, cancelling its pending request.
+     * @param {number|string} [index] - Defaults to the active tab
+     * @returns {this}
+     */
+    reload(index = this._activeIndex) {
+        if (this._destroyed || !this._tabs) return this;
+        const resolved = this._resolve(index);
+        const panel = this._panels[resolved];
+        if (!panel || !this._enabled(resolved)) return this;
+        this._requests.get(panel)?.();
+        this._loaded.delete(panel);
+        this._load(resolved);
+        return this;
+    }
+
+    /** Cancel unfinished loads and release keyboard and pointer handlers. */
+    destroy() {
+        if (this._destroyed) return;
+        this._destroyed = true;
+        this._observer?.disconnect();
+        for (const cancel of this._requests.values()) cancel();
+        for (const restore of this._original.values()) restore();
+        this._original.clear();
+        super.destroy();
     }
 
     /**
@@ -232,8 +446,7 @@ class Tabs extends Component {
      * @returns {this}
      */
     next() {
-        const nextIndex = (this._activeIndex + 1) % this._tabs.length;
-        return this.activate(nextIndex);
+        return this.activate(this._step(this._activeIndex, 1));
     }
 
     /**
@@ -241,8 +454,7 @@ class Tabs extends Component {
      * @returns {this}
      */
     prev() {
-        const prevIndex = (this._activeIndex - 1 + this._tabs.length) % this._tabs.length;
-        return this.activate(prevIndex);
+        return this.activate(this._step(this._activeIndex, -1));
     }
 }
 
