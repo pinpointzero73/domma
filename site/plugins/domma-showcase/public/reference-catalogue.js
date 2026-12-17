@@ -318,7 +318,7 @@ export const pages = {
     },
     "forms": {
         "title": "Form Generation",
-        "description": "Blueprint-driven forms with validation, modals, wizards, and complete CRUD operations."
+        "description": "Build forms with Card Dropdowns, conditional fields, validation, modals and multi-step wizards."
     },
     "grid": {
         "title": "Grid System",

@@ -331,6 +331,8 @@ export class Model {
      * @returns {this}
      */
     reset(clearStorage?: boolean): this;
+    /** Restore even initially empty required fields in an unfinished form. @private */
+    private _restoreInitial;
     /**
      * Destroy model and clean up: drops every listener, binding and observable
      * @param {boolean} [clearStorage=false] Also clear the persisted copy

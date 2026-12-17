@@ -161,3 +161,8 @@ showcase/tables/pagination
 showcase/tables/row-selection
 showcase/tables/sorting
 showcase/tables/stripe-colour-options
+pages/showcase/forms.md
+showcase/forms/builder
+showcase/forms/card-dropdowns
+showcase/forms/registration-wizard
+showcase/forms/domma-forms-reference

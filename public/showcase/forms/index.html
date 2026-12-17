@@ -414,7 +414,7 @@
 <div class="hero hero-center bg-ambient-float-orbs">
     <div class="hero-content">
         <div class="hero-title">Form Generation</div>
-        <div class="hero-subtitle">Blueprint-driven forms with validation, modals, wizards, and complete CRUD operations.</div>
+        <div class="hero-subtitle">Blueprint-driven forms with <a href="https://dommajs.org/showcase/forms#form-builder">a form builder and Card Dropdowns</a>.</div>
     </div>
 </div>
 
@@ -472,7 +472,7 @@ const userBlueprint = {
 };
 
 // Create form
-const form = Domma.forms.create(userBlueprint, initialData, {
+const form = Domma.forms.create(userBlueprint, {}, {
     onSubmit: (data, formInstance) => {
         console.log('Form submitted:', data);
     }
@@ -719,39 +719,19 @@ modal.open();
 
           <pre class="code-block language-javascript">
 // Multi-step wizard
-const wizard = Domma.forms.wizard([
-    {
-        title: 'Account Details',
-        description: 'Basic account information',
-        blueprint: {
-            username: { type: 'string', required: true },
-            email: { type: 'email', required: true }
-        }
-    },
-    {
-        title: 'Profile Information',
-        description: 'Tell us about yourself',
-        blueprint: {
-            name: { type: 'string', required: true },
-            bio: { type: 'textarea' }
-        }
-    },
-    {
-        title: 'Preferences',
-        description: 'Customize your experience',
-        blueprint: {
-            theme: { type: 'select', options: ['light', 'dark'] },
-            notifications: { type: 'boolean' }
-        }
-    }
-], {}, {
-    title: 'Account Setup Wizard',
-    onComplete: async (allData, formInstance) => {
-        console.log('Wizard completed:', allData);
-    }
+const steps = [
+    {title: 'Plan', fields: {
+        plan: {type: 'card-dropdown', options: ['starter', 'team'], required: true}
+    }},
+    {title: 'Contact', fields: {
+        email: {type: 'email', required: true}
+    }}
+];
+const wizard = Domma.forms.wizard('#wizard-container', {
+    schema: {steps},
+    errorSummary: true,
+    onSubmit: data => console.log(data)
 });
-
-wizard.open();
 </pre>
 
           <div class="forms-demo">
@@ -779,7 +759,7 @@ wizard.open();
           <pre class="code-block language-javascript">
 // Complete CRUD setup
 const userCrud = Domma.forms.crud({
-    blueprint: userBlueprint,
+    schema: userBlueprint,
     endpoint: '/api/users',
     tableSelector: '#users-table',
     title: 'Manage Users',
@@ -1241,9 +1221,9 @@ userModel.onChange((changes) => {
                       </button>
                     </div>
                     <div class="reference-item">
-                      <code>form.getFormData()</code>
+                      <code>form.getSubmitData()</code>
                       <span>Get current data</span>
-                      <button class="copy-btn" onclick="copyToClipboard('const data = form.getFormData();')">
+                      <button class="copy-btn" onclick="copyToClipboard('const data = form.getSubmitData();')">
                         <span data-icon="copy"></span>
                       </button>
                     </div>
@@ -1311,10 +1291,10 @@ userModel.onChange((changes) => {
                       </button>
                     </div>
                     <div class="reference-item">
-                      <code>onComplete</code>
+                      <code>onSubmit</code>
                       <span>Wizard completion</span>
                       <button class="copy-btn"
-                              onclick="copyToClipboard('onComplete: (data) => console.log(\'Completed:\', data)')">
+                              onclick="copyToClipboard('onSubmit: (data) => console.log(\'Completed:\', data)')">
                         <span data-icon="copy"></span>
                       </button>
                     </div>
@@ -1377,11 +1357,19 @@ modal.open();
                       <span data-icon="copy"></span> Copy
                     </button>
                     <pre class="code-block language-javascript">
-const wizard = Domma.forms.wizard(steps, data, {
-  title: 'Setup Wizard',
-  onComplete: async (data) => await api.setup(data)
+const steps = [
+    {title: 'Plan', fields: {
+        plan: {type: 'card-dropdown', options: ['starter', 'team'], required: true}
+    }},
+    {title: 'Contact', fields: {
+        email: {type: 'email', required: true}
+    }}
+];
+const wizard = Domma.forms.wizard('#wizard-container', {
+    schema: {steps},
+    errorSummary: true,
+    onSubmit: data => console.log(data)
 });
-wizard.open();
 </pre>
                   </div>
 
@@ -1396,7 +1384,7 @@ wizard.open();
                     </button>
                     <pre class="code-block language-javascript">
 const crud = Domma.forms.crud({
-  blueprint: userBlueprint,
+  schema: userBlueprint,
   endpoint: '/api/users',
   tableSelector: '#users-table'
 });
@@ -1734,102 +1722,18 @@ await crud.init();
         });
 
         // Wizard Component
+        let registration;
         $('#open-wizard').on('click', () => {
-          try {
-            // Show the wizard container
-            $('#wizard-container').show();
-
-            const wizard = Domma.forms.wizard('#wizard-container', {
-              blueprint: {
-                steps: [
-                  {
-                    title: 'Account Details',
-                    description: 'Basic account information',
-                    fields: [
-                      {
-                        name: 'username',
-                        type: 'text',
-                        label: 'Username',
-                        required: true,
-                        validation: {
-                          minLength: 3
-                        }
-                      },
-                      {
-                        name: 'email',
-                        type: 'email',
-                        label: 'Email Address',
-                        required: true
-                      }
-                    ]
-                  },
-                  {
-                    title: 'Profile Information',
-                    description: 'Tell us about yourself',
-                    fields: [
-                      {
-                        name: 'name',
-                        type: 'text',
-                        label: 'Full Name',
-                        required: true
-                      },
-                      {
-                        name: 'bio',
-                        type: 'textarea',
-                        label: 'Biography',
-                        formConfig: {
-                          rows: 3
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    title: 'Preferences',
-                    description: 'Customize your experience',
-                    fields: [
-                      {
-                        name: 'theme',
-                        type: 'select',
-                        label: 'Theme',
-                        options: [
-                          {value: 'light', label: 'Light'},
-                          {value: 'dark', label: 'Dark'}
-                        ]
-                      },
-                      {
-                        name: 'notifications',
-                        type: 'checkbox',
-                        label: 'Enable Notifications'
-                      }
-                    ]
-                  }
-                ]
-              },
-              layout: 'grid',
-              cols: 2,
-              finishText: 'Complete Registration',
-              onSubmit: (allData) => {
-                logToOutput('#wizard-output', 'Wizard completed! Data: ' + JSON.stringify(allData, null, 2));
-                $('#wizard-container').hide();
-              },
-              onStepChange: (step, data) => {
-                logToOutput('#wizard-output', `Moved to step ${step + 1}: ${JSON.stringify(data, null, 2)}`);
-              },
-              onValidation: (isValid, errors, step) => {
-                if (!isValid) {
-                  logToOutput('#wizard-output', `Validation failed on step ${step + 1}: ${errors.join(', ')}`);
-                }
-              },
-              onError: (error) => {
-                logToOutput('#wizard-output', 'Wizard error: ' + error.message);
-              }
-            });
-
-            logToOutput('#wizard-output', 'Wizard created successfully! Use the navigation buttons to proceed.');
-          } catch (error) {
-            logToOutput('#wizard-output', 'Wizard error: ' + error.message);
-            console.error('Wizard creation error:', error);
-          }
+          registration?.destroy();
+          $('#wizard-container').show();
+          registration = Domma.forms.wizard('#wizard-container', {
+            schema: {steps: [
+              {title: 'Plan', fields: {plan: {type: 'card-dropdown', options: ['starter', 'team'], required: true}}},
+              {title: 'Contact', fields: {email: {type: 'email', required: true}}}
+            ]},
+            errorSummary: true,
+            onSubmit: () => logToOutput('#wizard-output', 'All checks passed. No data was sent.')
+          });
         });
 
         // Mock CRUD Data
@@ -2058,7 +1962,7 @@ await crud.init();
               layout: 'grid',
               columns: 2,
               onSubmit: (data, formInstance) => {
-                logToOutput('#validation-output', 'Validation form submitted: ' + JSON.stringify(data, null, 2));
+                logToOutput('#validation-output', 'All checks passed. No data was sent.');
               },
               onValidationError: (errors, formInstance) => {
                 logToOutput('#validation-output', 'Validation errors: ' + JSON.stringify(errors, null, 2));

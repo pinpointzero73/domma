@@ -96,3 +96,12 @@ jobsTable.updateRow(0, {pay:75}).updateRowById(1, {pay:90}).removeRows([1, 'othe
 const jobsWorkbook: Blob = jobsTable.toXLSX({scope:'selected'});
 // @ts-expect-error - unsupported export scope
 jobsTable.download('xlsx', 'jobs.xlsx', {scope:'archived'});
+
+// Blueprint fields can use typed Navbar choices or enhance a native select.
+const profileForm = Domma.forms.create({
+    role: {type:'card-dropdown', multiple:true, options:[{label:'Editor',value:0,icon:'edit'}]},
+    city: {type:'select', options:['Leeds'], formConfig:{dropdown:'cards', visibleWhen: values => !!values.role}},
+    phone: {type:'tel',formConfig:{mask:'##### ### ###'}},
+    password: {type:'password',formConfig:{strength:true}}
+}, {}, {errorSummary:true,labelPosition:'floating'});
+const submission: Record<string, unknown> = profileForm.getSubmitData();

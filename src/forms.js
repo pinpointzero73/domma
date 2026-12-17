@@ -3,6 +3,7 @@
  * Schema-driven form generation with automatic validation and binding
  */
 
+import {cardField, enhanceInput, errorSummary} from './form-controls.js';
 import {utils} from './utils.js';
 import {models} from './models.js';
 import {elements} from './elements.js';
@@ -11,46 +12,17 @@ import {cssString, escapeHtml} from './escape.js';
 import {cleanInline} from './inline-html.js';
 
 /**
- * Utility function to extract data from form element
+ * One active form per render target.
  */
-function getFormData(formElement) {
-  const formData = new FormData(formElement);
-  const data = {};
-
-  for (const [key, value] of formData.entries()) {
-    // Handle multiple values (checkboxes)
-    if (data[key]) {
-      if (Array.isArray(data[key])) {
-        data[key].push(value);
-      } else {
-        data[key] = [data[key], value];
-      }
-    } else {
-      data[key] = value;
-    }
-  }
-
-  // Handle unchecked checkboxes and radio buttons
-  const inputs = formElement.querySelectorAll('input');
-  inputs.forEach(input => {
-    if (input.type === 'checkbox' && !input.checked) {
-      if (!data.hasOwnProperty(input.name)) {
-        data[input.name] = false;
-      }
-    } else if (input.type === 'checkbox' && input.checked) {
-      data[input.name] = input.value === 'on' ? true : input.value;
-    }
-  });
-
-  return data;
-}
+const mounted = new WeakMap();
+let fieldSequence = 0;
 
 /**
  * Field types a form can render. Anything not listed renders as a text input.
  * `boolean`/`checkbox` are one checkbox; `select`/`radio`/`checkbox-group`/`multiselect`/`chooser` take `options`;
  * `slider` is an E.rangeSlider (as is `range` with `formConfig.slider`); `dropzone` is an E.dropzone (value: File[]);
  * `signature` is an E.signature pad (value: base64 PNG).
- * @typedef {'string'|'email'|'password'|'number'|'integer'|'float'|'boolean'|'checkbox'|'date'|'datetime'|'time'|'url'|'tel'|'color'|'range'|'file'|'hidden'|'signature'|'select'|'multiselect'|'textarea'|'radio'|'checkbox-group'|'chooser'|'slider'|'dropzone'|(string & {})} FormFieldType
+ * @typedef {'string'|'email'|'password'|'number'|'integer'|'float'|'boolean'|'checkbox'|'date'|'datetime'|'time'|'url'|'tel'|'color'|'range'|'file'|'hidden'|'signature'|'select'|'multiselect'|'card-dropdown'|'textarea'|'radio'|'checkbox-group'|'chooser'|'slider'|'dropzone'|(string & {})} FormFieldType
  */
 
 /**
@@ -70,6 +42,11 @@ function getFormData(formElement) {
  * tooltip/marks/minDistance/orientation/rtl/names/ariaLabels/className to E.rangeSlider; dropzone fields pass
  * accept/multiple/maxFiles/maxSize/minSize/previews/upload/autoUpload/retry/labels/list/className to E.dropzone.
  * @typedef {object} FormFieldConfig
+ * @property {'cards'} [dropdown] - Enhance a select or multiselect with Navbar cards
+ * @property {'neutral'|'rainbow'|'none'} [tiles]
+ * @property {string} [mask] - Digit slots (#) with punctuation, for text and tel
+ * @property {boolean} [strength] - Password length and variety indicator
+ * @property {(values:Record<string,any>)=>boolean} [visibleWhen] - Exclude a hidden field from validation and submission
  * @property {string} [placeholder]
  * @property {string} [hint] - Small text beside the label; also the message when `pattern` fails
  * @property {string} [helperText] - Text under the control (HTML)
@@ -130,9 +107,9 @@ function getFormData(formElement) {
  * @property {FormFieldConfig} [formConfig]
  * @property {(value: any, row: Record<string, any>, index: number) => string} [tableRender] - `F.crud` table cell renderer
  * @property {'card'|'chip'} [variant] - chooser (default 'card')
- * @property {boolean} [multiple] - chooser: several choices (value is an array)
+ * @property {boolean} [multiple] - Card Dropdown or chooser with several choices (array)
  * @property {'comfortable'|'compact'} [density] - chooser
- * @property {number} [columns] - chooser (default 3)
+ * @property {number} [columns] - Card Dropdown (default 1) or chooser (default 3)
  * @property {string} [accent] - chooser: semantic name or CSS colour (default 'primary')
  * @property {'border'|'solid'|'glow'|'overlay'|'underline'} [accentStyle] - chooser
  * @property {boolean} [glow] - chooser
@@ -157,6 +134,7 @@ function getFormData(formElement) {
 
 /**
  * @typedef {object} FormOptions
+ * @property {boolean} [errorSummary] - List errors with links to their controls
  * @property {'stacked'|'grid'|'inline'} [layout] - default 'stacked'
  * @property {2|3|number} [columns] - grid layout columns (2 or 3, default 2)
  * @property {'top'|'left'|'floating'} [labelPosition] - default 'top'
@@ -358,7 +336,14 @@ export class Forma {
 
     // Create model from schema and data
     if (schema && typeof schema === 'object') {
-      this.model = this.models.create(schema, data, {
+      // Cross-field rules need the complete live form. The model calls validators
+      // with one argument, so run those rules in Forma only.
+      const fields = Object.fromEntries(Object.entries(schema).map(([name, def]) =>
+        [name, def?.validate?.length > 1 || def?.pattern?.global || def?.pattern?.sticky
+          ? {...def, validate: def.validate?.length > 1 ? undefined : def.validate,
+            pattern: def.pattern && new RegExp(def.pattern.source, def.pattern.flags.replace(/[gy]/g,''))}
+          : def]));
+      this.model = this.models.create(fields, data, {
         persist: options.persist,
         autoSave: options.autoSave
       });
@@ -392,10 +377,15 @@ export class Forma {
       throw new Error(`Form container not found: ${selector}`);
     }
 
+    const previous = mounted.get(element);
+    if (previous && previous !== this) previous.destroy();
+    if (this.formElement) this.destroy();
+    mounted.set(element, this);
+    this._container = element;
     element.innerHTML = this.render();
     /** @type {HTMLFormElement|null} The rendered <form> */
     this.formElement = element.querySelector('form');
-    this._bindEvents(element);
+    this._bindEvents(this.formElement);
     this._initTooltips(element);
     return element;
   }
@@ -424,6 +414,10 @@ export class Forma {
     }
 
     html += `<form class="${this.utils.escapeHtml(formClass)}" novalidate>`;
+
+    if (this.options.errorSummary) {
+      html += '<div data-error-summary class="dm-form-summary" role="alert" tabindex="-1" hidden></div>';
+    }
 
     // Process sections if defined
     if (this.options.sections && Array.isArray(this.options.sections)) {
@@ -517,10 +511,13 @@ export class Forma {
     const formConfig = fieldDef.formConfig || {};
     const type = fieldDef.type || 'string';
     const label = fieldDef.label || this.utils.capitalize(fieldName);
-    const value = this.data[fieldName] || fieldDef.default || '';
+    const value = this.model?.get(fieldName) ?? this.data[fieldName] ?? fieldDef.default ?? '';
     const required = fieldDef.required || false;
     const disabled = formConfig.disabled || fieldDef.readonly || false;
-    const placeholder = formConfig.placeholder || '';
+    const floating = showLabels && labelPosition === 'floating' &&
+      ['string','text','email','password','number','integer','float','tel','url','textarea'].includes(type) &&
+      !formConfig.prefix && !formConfig.suffix && !formConfig.hint;
+    const placeholder = formConfig.placeholder || (floating ? ' ' : '');
     const hint = formConfig.hint || '';
     const helperText = formConfig.helperText || '';
     const tooltip = formConfig.tooltip || '';
@@ -540,6 +537,11 @@ export class Forma {
     }
 
     let html = `<div class="${this.utils.escapeHtml(fieldClassName)}${spanClass}" data-field="${this.utils.escapeHtml(fieldName)}">`;
+
+    if (floating) html += '<div class="dm-form-floating">';
+    else if (labelPosition === 'left' && showLabels && !['checkbox','boolean','hidden'].includes(type)) {
+      html += '<div class="dm-form-left">';
+    }
 
     // Label (skip for boolean types as they have inline labels)
     if (showLabels && label && type !== 'hidden' && type !== 'boolean' && type !== 'checkbox') {
@@ -572,6 +574,8 @@ export class Forma {
       disabled,
       placeholder
     });
+
+    if (floating || (labelPosition === 'left' && showLabels && !['checkbox','boolean','hidden'].includes(type))) html += '</div>';
 
     // Helper text
     if (showHelperText && helperText) {
@@ -612,7 +616,9 @@ export class Forma {
       ...(fieldDef.min !== undefined && {min: fieldDef.min}),
       ...(fieldDef.max !== undefined && {max: fieldDef.max}),
       ...((fieldDef.step ?? formConfig.step) !== undefined && {step: fieldDef.step ?? formConfig.step}),
-      ...(fieldDef.pattern && {pattern: fieldDef.pattern}),
+      ...(fieldDef.pattern && {pattern: fieldDef.pattern.source ?? fieldDef.pattern}),
+      ...(fieldDef.maxLength != null && {maxlength:fieldDef.maxLength}),
+      ...(fieldDef.minLength != null && {minlength:fieldDef.minLength}),
       ...(formConfig.autocomplete && {autocomplete: formConfig.autocomplete})
     };
 
@@ -637,6 +643,12 @@ export class Forma {
       const multiple = formConfig.multiple === false ? '' : ' multiple';
       return `<div class="domma-dropzone-field" data-dropzone-field="${this.utils.escapeHtml(fieldName)}">`
         + `<input type="file" id="${this.utils.escapeHtml(id)}" name="${this.utils.escapeHtml(fieldName)}"${accept}${multiple}${disabled ? ' disabled' : ''}></div>`;
+    }
+
+    if (type === 'card-dropdown' || (['select','multiselect'].includes(type) && formConfig.dropdown === 'cards')) {
+      attrs['data-card-field'] = fieldName;
+      if (type === 'multiselect' || fieldDef.multiple || formConfig.multiple) attrs.multiple = true;
+      return this._buildSelect(fieldName, fieldDef, attrs, value);
     }
 
     // Handle different input types
@@ -794,7 +806,9 @@ export class Forma {
     let html = `<select ${attrString}>`;
 
     // Add empty option if not required
-    if (!fieldDef.required) {
+    if ('data-card-field' in attrs && !attrs.multiple) {
+      html += '<option value=""' + (fieldDef.required ? ' disabled selected' : '') + '>Choose an option</option>';
+    } else if (!fieldDef.required && !attrs.multiple) {
       html += `<option value="">-- Select --</option>`;
     } else if (!attrs.multiple && (currentValue === undefined || currentValue === null || currentValue === '')) {
       // A required select with nothing chosen yet shows a placeholder that cannot
@@ -815,7 +829,7 @@ export class Forma {
         html += `<option value="${esc(option)}" ${selected}>${esc(this.utils.capitalize(option))}</option>`;
       } else if (option && typeof option === 'object') {
         const selected = selectedValues.includes(option.value) ? 'selected' : '';
-        html += `<option value="${esc(option.value)}" ${selected}>${esc(option.label ?? option.value)}</option>`;
+        html += `<option value="${esc(option.value)}" ${option.disabled ? 'disabled' : ''} ${selected}>${esc(option.label ?? option.value)}</option>`;
       }
     }
 
@@ -932,45 +946,75 @@ export class Forma {
    * @returns {void}
    */
   _bindEvents(formElement) {
-    // Form submission
-    formElement.addEventListener('submit', (e) => {
-      e.preventDefault();
-      this.handleSubmit();
-    });
-
-    // Field validation on blur/change
-    formElement.addEventListener('blur', (e) => {
-      if (e.target.matches('input, select, textarea')) {
-        this.validateField(e.target.name);
-        this.touched.add(e.target.name);
-      }
-    }, true);
-
-    formElement.addEventListener('change', (e) => {
-      if (e.target.matches('input, select, textarea')) {
-        // Slider and dropzone fields store their own value (a pair, a list of files)
-        // through the component's onChange; the raw input would overwrite it.
-        const name = e.target.name;
-        if (this._sliders?.[name] || this._dropzones?.[name]) return;
-        // Update model if it exists
-        if (this.model) {
-          const value = this._getFieldValue(e.target);
-          try {
-            this.model.set(e.target.name, value);
-          } catch (err) {
-            this.setFieldError(e.target.name, err.message);
-          }
+    this.formElement = formElement;
+    this._events?.abort();
+    this._events = new AbortController();
+    const {signal} = this._events;
+    // Keep traditional IDs unless another mounted form already owns one.
+    for (const control of formElement.querySelectorAll('[id]')) {
+      const id = control.id;
+      const owner = document.getElementById(id);
+      if (owner && owner !== control) {
+        control.id = id + '-' + ++fieldSequence;
+        for (const label of formElement.querySelectorAll('label')) {
+          if (label.htmlFor === id) label.htmlFor = control.id;
         }
       }
-    });
-
-    // Reset button handling
-    formElement.addEventListener('click', (e) => {
-      if (e.target.matches('[data-action="reset"]')) {
+    }
+    // A blur between pointerdown and click must not shift a submit button
+    // out from under the pointer. The action validates or resets the form.
+    const actionRoot = formElement.closest('.wizard-step, .modal') || formElement;
+    this._pressingAction = false;
+    actionRoot.addEventListener('pointerdown', e => {
+      this._pressingAction = !!e.target.closest('button[type=submit], [data-action=reset], [data-action=save], .wizard-nav button, [data-error-summary] button');
+    }, {capture:true, signal});
+    const release = () => { this._pressingAction = false; };
+    for (const event of ['pointerup','pointercancel','keydown','focusin']) {
+      actionRoot.addEventListener(event, release, {capture:true, signal});
+    }
+    const keyOf = el => el.closest('[data-field]')?.dataset.field;
+    formElement.addEventListener('submit', e => {
+      e.preventDefault();
+      if (this._wizardSubmit) this._wizardSubmit();
+      else this.handleSubmit();
+    }, {signal});
+    formElement.addEventListener('blur', e => {
+      const key = keyOf(e.target);
+      if (!key || !e.target.matches('input, select, textarea, .navbar-dropdown-toggle, .navbar-dropdown-item')) return;
+      if (e.relatedTarget && e.target.closest('[data-field]').contains(e.relatedTarget)) return;
+      this.touched.add(key);
+      if (!this._pressingAction && this.options.validationMode === 'blur') this.validateField(key);
+    }, {capture:true, signal});
+    formElement.addEventListener('change', e => {
+      const name = keyOf(e.target);
+      if (!name || !e.target.matches('input, select, textarea')) return;
+      if (this._sliders?.[name] || this._dropzones?.[name] || this._choosers?.[name]) return;
+      this._storeFieldValue(name, this._getFieldValueByName(name));
+    }, {signal});
+    formElement.addEventListener('input', () => this._visibility(), {signal});
+    formElement.addEventListener('click', e => {
+      if (e.target.closest('[data-action="reset"]')) {
         e.preventDefault();
         this.reset();
       }
-    });
+    }, {signal});
+
+    formElement.addEventListener('reset', e => {
+      if (this._resetting) return;
+      queueMicrotask(() => {
+        if (!signal.aborted && !e.defaultPrevented) this._restoreControls();
+      });
+    }, {signal});
+
+    this._cards = {};
+    for (const select of formElement.querySelectorAll('select[data-card-field]')) {
+      const def = this.schema[select.name];
+      if (def.options?.length) this._cards[select.name] = cardField(select, def, elements);
+    }
+    for (const input of formElement.querySelectorAll('input, textarea')) {
+      const def = this.schema[keyOf(input)];
+      if (def) enhanceInput(input, def, signal);
+    }
 
     // Initialise Signature fields - runs after the form HTML is in the DOM
     this._initSignatureFields(formElement);
@@ -984,6 +1028,62 @@ export class Forma {
     // E.rangeSlider and E.dropzone fields
     this._initSliderFields(formElement);
     this._initDropzoneFields(formElement);
+    this._conditional = Object.keys(this.schema).filter(k => this.schema[k].formConfig?.visibleWhen);
+    this._visibility();
+  }
+
+  /** @private */
+  _group(name) {
+    return this.formElement?.querySelector(`[data-field="${cssString(name)}"]`);
+  }
+
+  /** @private */
+  _focusControl(name) {
+    return this._group(name)?.querySelector('input:not([type=hidden]), select:not([hidden]), textarea, button:not([disabled]), [tabindex="0"]');
+  }
+
+  /** @private */
+  _snapshot() {
+    const values = {...this.getData()};
+    if (this.formElement) {
+      for (const key of Object.keys(this.schema)) {
+        if (this._group(key)) values[key] = this._getFieldValueByName(key);
+      }
+    }
+    return values;
+  }
+
+  /** @private */
+  _visibility() {
+    if (!this._conditional?.length) return;
+    const values = this._snapshot();
+    for (const key of this._conditional) {
+      const group = this._group(key);
+      if (!group) continue;
+      const hidden = !this.schema[key].formConfig.visibleWhen(values);
+      if (group.hidden === hidden) continue;
+      group.hidden = hidden;
+      for (const control of group.querySelectorAll('input, textarea, select, button')) {
+        if (hidden && !control.disabled) {
+          control.disabled = true;
+          control.dataset.conditionalDisabled = '';
+        } else if (!hidden && control.hasAttribute('data-conditional-disabled')) {
+          control.disabled = false;
+          delete control.dataset.conditionalDisabled;
+        }
+      }
+      if (hidden) this.clearFieldError(key);
+    }
+  }
+
+  /** Read live values, excluding conditionally hidden fields.
+   * @returns {Record<string,any>} */
+  getSubmitData() {
+    const values = this._snapshot();
+    for (const key of this._conditional || []) {
+      if (this._group(key)?.hidden) delete values[key];
+    }
+    return values;
   }
 
   /**
@@ -999,9 +1099,13 @@ export class Forma {
   _storeFieldValue(fieldName, value) {
     if (this.model) {
       try { this.model.set(fieldName, value); }
-      catch (err) { this.setFieldError(fieldName, err.message); }
-    } else {
-      this.data[fieldName] = value;
+      catch (err) {
+        if (!this._pressingAction && this.options.validationMode === 'change') this.setFieldError(fieldName, err.message);
+      }
+    } else this.data[fieldName] = value;
+    this._visibility();
+    if (!this._pressingAction && (this.options.validationMode === 'change' || this.errors[fieldName])) {
+      this.validateField(fieldName);
     }
   }
 
@@ -1107,8 +1211,18 @@ export class Forma {
    * @returns {this}
    */
   reset() {
-    if (this.formElement && typeof this.formElement.reset === 'function') this.formElement.reset();
-    if (this.model) this.model.reset();
+    this._resetting = true;
+    try {
+      if (this.formElement) HTMLFormElement.prototype.reset.call(this.formElement);
+    } finally { this._resetting = false; }
+    this._restoreControls();
+    return this;
+  }
+
+  /** @private */
+  _restoreControls() {
+    if (this.model?._restoreInitial) this.model._restoreInitial();
+    else if (this.model) this.model.reset();
     else this.data = {...this._startData};
     for (const [name, slider] of Object.entries(this._sliders || {})) {
       const v = this._initialValue(name);
@@ -1120,7 +1234,16 @@ export class Forma {
     }
     Object.keys(this.errors).forEach((name) => this.clearFieldError(name));
     this.touched.clear();
-    return this;
+    for (const [name, card] of Object.entries(this._cards || {})) card.setValue(this._initialValue(name));
+    for (const signature of Object.values(this._signatures || {})) signature.clear(true);
+    this.formElement?.querySelectorAll('input, textarea').forEach(el => {
+      if (this.schema[el.name]?.formConfig?.strength || this.schema[el.name]?.formConfig?.mask) {
+        el.dispatchEvent(new Event('input'));
+      }
+    });
+    this._visibility();
+    this._summarise = false;
+    errorSummary(this);
   }
 
   /**
@@ -1128,9 +1251,16 @@ export class Forma {
    * @returns {void}
    */
   destroy() {
+    this._events?.abort();
+    if (mounted.get(this._container) === this) mounted.delete(this._container);
+    this._destroyFieldControls('_cards');
+    this._destroyFieldControls('_choosers');
+    this._destroyFieldControls('_signatures');
     this._destroyInputExtras();
     this._destroyFieldControls('_sliders');
     this._destroyFieldControls('_dropzones');
+    this.formElement = null;
+    this._container = null;
   }
 
   /**
@@ -1158,14 +1288,7 @@ export class Forma {
       const fieldName = node.getAttribute('data-chooser-field');
       const inst = chooserFn(node, {
         ...cfg,
-        onChange: (v) => {
-          if (this.model) {
-            try { this.model.set(fieldName, v); }
-            catch (err) { this.setFieldError(fieldName, err.message); }
-          } else {
-            this.data[fieldName] = v;
-          }
-        }
+        onChange: v => this._storeFieldValue(fieldName, v)
       });
       if (inst) this._choosers[fieldName] = inst;
     });
@@ -1183,7 +1306,8 @@ export class Forma {
 
     sigContainers.forEach(container => {
       const fieldName = container.dataset.signatureField;
-      window.Domma.elements.signature(container, {
+      this._signatures ||= {};
+      this._signatures[fieldName] = window.Domma.elements.signature(container, {
         name: fieldName,
         onChange: (base64) => {
           if (this.model) this.model.set({[fieldName]: base64});
@@ -1233,9 +1357,23 @@ export class Forma {
    */
   setData(data) {
     this.data = {...this.data, ...data};
-    if (this.model) {
-      this.model.set(data);
+    if (this.model) this.model.set(data);
+    for (const [name, value] of Object.entries(data)) {
+      if (this._cards?.[name]) this._cards[name].setValue(value);
+      else if (this._sliders?.[name]) this._sliders[name].setValue(value, {silent:true});
+      else if (this._choosers?.[name]) this._choosers[name].setValue(value);
+      else if (!this._dropzones?.[name] && !this._signatures?.[name]) {
+        for (const el of this._group(name)?.querySelectorAll('input, select, textarea') || []) {
+          if (el.type === 'checkbox') el.checked = Array.isArray(value) ? value.map(String).includes(el.value) : !!value;
+          else if (el.type === 'radio') el.checked = String(value) === el.value;
+          else if (el.type === 'select-multiple') {
+            for (const option of el.options) option.selected = (value || []).includes(option.value);
+          } else if (el.type !== 'file') el.value = value ?? '';
+          el.dispatchEvent(new Event('input'));
+        }
+      }
     }
+    this._visibility();
   }
 
   /**
@@ -1243,6 +1381,8 @@ export class Forma {
    * @returns {boolean}
    */
   validate() {
+    this._visibility();
+    this._summarise = false;
     this.errors = {};
     let isValid = true;
 
@@ -1253,6 +1393,8 @@ export class Forma {
       }
     }
 
+    this._summarise = !!this.options.errorSummary;
+    if (this._summarise) errorSummary(this);
     return isValid;
   }
 
@@ -1263,7 +1405,7 @@ export class Forma {
    */
   validateField(fieldName) {
     const fieldDef = this.schema[fieldName];
-    if (!fieldDef) return true;
+    if (!fieldDef || this._group(fieldName)?.hidden) return true;
 
     const value = this._getFieldValueByName(fieldName);
 
@@ -1276,7 +1418,7 @@ export class Forma {
       }
 
       // Use model validation if available
-      if (this.model && this.model._validateField) {
+      if (this.model && this.model._validateField && value != null && value !== '') {
         const result = this.model._validateField(fieldName, value);
         if (!result.valid) {
           this.setFieldError(fieldName, result.error);
@@ -1300,12 +1442,17 @@ export class Forma {
    */
   setFieldError(fieldName, message) {
     this.errors[fieldName] = message;
-    const errorEl = document.querySelector(`[data-error-for="${cssString(fieldName)}"]`);
+    const errorEl = this.formElement?.querySelector(`[data-error-for="${cssString(fieldName)}"]`);
     if (errorEl) {
+      const input = this._focusControl(fieldName);
+      if (!errorEl.id) errorEl.id = 'dm-field-error-' + ++fieldSequence;
+      input?.setAttribute('aria-invalid', 'true');
+      input?.setAttribute('aria-errormessage', errorEl.id);
       errorEl.textContent = message;
       errorEl.style.display = 'block';
       errorEl.parentElement.classList.add('has-error');
     }
+    if (this._summarise) errorSummary(this);
   }
 
   /**
@@ -1315,12 +1462,16 @@ export class Forma {
    */
   clearFieldError(fieldName) {
     delete this.errors[fieldName];
-    const errorEl = document.querySelector(`[data-error-for="${cssString(fieldName)}"]`);
+    const errorEl = this.formElement?.querySelector(`[data-error-for="${cssString(fieldName)}"]`);
     if (errorEl) {
+      const input = this._focusControl(fieldName);
+      input?.removeAttribute('aria-invalid');
+      input?.removeAttribute('aria-errormessage');
       errorEl.textContent = '';
       errorEl.style.display = 'none';
       errorEl.parentElement.classList.remove('has-error');
     }
+    if (this._summarise) errorSummary(this);
   }
 
   /**
@@ -1329,7 +1480,8 @@ export class Forma {
    */
   handleSubmit() {
     const isValid = this.validate();
-    const data = this.getData();
+    const data = this.getSubmitData();
+    if (!isValid && this.options.errorSummary) this.formElement?.querySelector('[data-error-summary]')?.focus();
 
     if (isValid && this.options.onSubmit) {
       this.options.onSubmit(data, this);
@@ -1346,21 +1498,23 @@ export class Forma {
    */
   _getFieldValue(element) {
     const {type, name} = element;
+    if (type === 'file') return element.multiple ? Array.from(element.files) : element.files[0] ?? null;
 
     if (type === 'checkbox') {
       // Handle checkbox groups
       if (name.endsWith('[]')) {
-        const checkboxes = document.querySelectorAll(`input[name="${cssString(name)}"]:checked`);
+        const checkboxes = this.formElement.querySelectorAll(`input[name="${cssString(name)}"]:checked`);
         return Array.from(checkboxes).map(cb => cb.value);
       }
       return element.checked;
     }
 
     if (type === 'radio') {
-      const checked = document.querySelector(`input[name="${cssString(name)}"]:checked`);
+      const checked = this.formElement.querySelector(`input[name="${cssString(name)}"]:checked`);
       return checked ? checked.value : null;
     }
 
+    if (type === 'select-multiple') return Array.from(element.selectedOptions, o => o.value);
     if (type === 'number' || type === 'range') {
       return element.value === '' ? null : Number(element.value);
     }
@@ -1374,6 +1528,10 @@ export class Forma {
    * @returns {any}
    */
   _getFieldValueByName(fieldName) {
+    if (this._cards?.[fieldName]) return this._cards[fieldName].getValue();
+    if (this.schema[fieldName]?.type === 'checkbox-group' && this.formElement) {
+      return Array.from(this._group(fieldName)?.querySelectorAll('input:checked') || [], el => el.value);
+    }
     // Chooser values are read directly from the control instance - they
     // don't live in a single name= input but in the chooser's internal state.
     if (this._choosers && this._choosers[fieldName]) {
@@ -1402,21 +1560,22 @@ export class Forma {
    * @private
    */
   _validateFieldValue(fieldName, value, fieldDef) {
-    // Chooser fields: empty means null/undefined OR an empty array
-    // ...and so are dropzone fields, whose value is an array of files
-    const isChooser = fieldDef.type === 'chooser' || fieldDef.type === 'dropzone';
-    const isEmpty = isChooser
-      ? (value === null || value === undefined || (Array.isArray(value) && value.length === 0) || value === '')
-      : (value === null || value === undefined || value === '');
+    const isEmpty = value == null || value === '' || (Array.isArray(value) && value.length === 0);
 
     // Required check
-    if (fieldDef.required && isEmpty) {
+    if (fieldDef.required && (isEmpty || (fieldDef.type === 'checkbox' && value === false))) {
       return {valid: false, error: `${fieldDef.label || fieldName} is required`};
     }
 
     // Skip further validation if value is empty and not required
     if (isEmpty) {
       return {valid: true};
+    }
+
+    const mask = fieldDef.formConfig?.mask;
+    if (mask && /^(string|text|tel)$/.test(fieldDef.type || 'string') && !/\d/.test(mask) &&
+        String(value).replace(/\D/g, '').length < mask.split('#').length - 1) {
+      return {valid:false, error:'Complete the required digits'};
     }
 
     // Type validation
@@ -1455,7 +1614,8 @@ export class Forma {
 
     // Pattern validation
     if (fieldDef.pattern && typeof value === 'string') {
-      if (!fieldDef.pattern.test(value)) {
+      const pattern = new RegExp(fieldDef.pattern);
+      if (!pattern.test(value)) {
         return {valid: false, error: fieldDef.formConfig?.hint || 'Invalid format'};
       }
     }
@@ -1464,7 +1624,7 @@ export class Forma {
     if (fieldDef.validate && typeof fieldDef.validate === 'function') {
       try {
         // Get current form data for cross-field validation
-        const currentFormData = this.formElement ? getFormData(this.formElement) : this.data;
+        const currentFormData = this.getSubmitData();
         const result = fieldDef.validate(value, currentFormData);
         if (result !== true) {
           return {valid: false, error: result || 'Validation failed'};
@@ -1520,7 +1680,7 @@ export const forms = {
     }
 
     const {schema: {steps = []}, data = {}, ...wizardOptions} = options;
-    const wizardId = `wizard-${Date.now()}`;
+    const wizardId = `wizard-${++fieldSequence}`;
     let currentStep = 0;
     let stepData = {...data};
     let wizardElement = null;
@@ -1542,41 +1702,9 @@ export const forms = {
       if (!step.fields) throw new Error(`Step ${index} is missing fields array`);
     });
 
-    // Helper function to extract form data
-    function getFormData(formElement) {
-      const formData = {};
-      const inputs = formElement.querySelectorAll('input, select, textarea');
-
-      inputs.forEach(input => {
-        const {name, type, value, checked} = input;
-        if (!name) return;
-
-        if (type === 'checkbox') {
-          if (name.endsWith('[]')) {
-            const fieldName = name.slice(0, -2);
-            if (!formData[fieldName]) formData[fieldName] = [];
-            if (checked) formData[fieldName].push(value);
-          } else {
-            formData[name] = checked;
-          }
-        } else if (type === 'radio') {
-          if (checked) formData[name] = value;
-        } else if (type === 'number' || type === 'range') {
-          formData[name] = value === '' ? null : Number(value);
-        } else if (input.tagName === 'SELECT' && input.hasAttribute('multiple')) {
-          // Handle multiselect - collect all selected options as array
-          formData[name] = Array.from(input.selectedOptions).map(option => option.value).filter(val => val);
-        } else {
-          formData[name] = value;
-        }
-      });
-
-      return formData;
-    }
-
     function renderStep(stepIndex) {
       const step = steps[stepIndex];
-      const form = new Forma(step.fields, stepData, {
+      stepForm = new Forma(step.fields, stepData, {
         ...wizardOptions,
         layout: step.layout || wizardOptions.layout || 'stacked',
         showSubmitButton: false // Wizard has its own buttons
@@ -1599,7 +1727,7 @@ export const forms = {
                             </div>
                         </div>
                         <div class="card-body wizard-content">
-                            ${form.render()}
+                            ${stepForm.render()}
                         </div>
                         <div class="card-footer wizard-nav d-flex justify-content-between">
                             <button type="button" class="btn btn-secondary wizard-prev" ${isFirstStep ? 'style="visibility: hidden;"' : ''}>
@@ -1623,31 +1751,28 @@ export const forms = {
       stepForm = null;
     }
 
-    // The step's values: the plain inputs, then whatever the components hold
-    function collectStep(formElement) {
-      const formData = formElement ? getFormData(formElement) : {};
-      if (stepForm) {
-        for (const key of ['_sliders', '_dropzones', '_choosers']) {
-          for (const name of Object.keys(stepForm[key] || {})) {
-            formData[name] = stepForm._getFieldValueByName(name);
-          }
-        }
+    // A hidden answer from a previous visit must not leak into the final submission.
+    function collectStep() {
+      const values = stepForm.getSubmitData();
+      for (const name of Object.keys(stepForm.schema)) {
+        if (!Object.hasOwn(values, name)) delete stepData[name];
       }
-      return formData;
+      return values;
     }
 
     // Keep what was typed on the step being left, valid or not, so going back loses nothing
     function keepStep() {
       const formElement = wizardElement?.querySelector('form');
-      if (formElement) Object.assign(stepData, collectStep(formElement));
+      if (formElement) Object.assign(stepData, collectStep());
     }
 
     // Validate the step with the Forma that holds its controls
     function validateStep(formElement) {
       if (!stepForm) return true;
       stepForm.formElement = formElement;
-      stepForm.setData(stepData);
-      return stepForm.validate();
+      const valid = stepForm.validate();
+      if (!valid && stepForm.options.errorSummary) formElement.querySelector('[data-error-summary]')?.focus();
+      return valid;
     }
 
     function updateWizard() {
@@ -1660,11 +1785,6 @@ export const forms = {
       // Bind form events for current step
       const formElement = wizardElement.querySelector('form');
       if (formElement) {
-        stepForm = new Forma(steps[currentStep].fields, stepData, {
-          ...wizardOptions,
-          showSubmitButton: false // Wizard has its own buttons
-        });
-        stepForm.formElement = formElement;
         stepForm._bindEvents(formElement);
       }
 
@@ -1672,6 +1792,8 @@ export const forms = {
       const prevBtn = wizardElement.querySelector('.wizard-prev');
       const nextBtn = wizardElement.querySelector('.wizard-next');
       const submitBtn = wizardElement.querySelector('.wizard-submit');
+
+      if (stepForm) stepForm._wizardSubmit = () => (nextBtn || submitBtn)?.click();
 
       if (prevBtn) {
         prevBtn.addEventListener('click', (e) => {
@@ -1691,7 +1813,7 @@ export const forms = {
         nextBtn.addEventListener('click', (e) => {
           e.preventDefault();
 
-          Object.assign(stepData, collectStep(formElement));
+          Object.assign(stepData, collectStep());
           const currentForm = stepForm;
           const isValid = validateStep(formElement);
 
@@ -1717,7 +1839,7 @@ export const forms = {
         submitBtn.addEventListener('click', async (e) => {
           e.preventDefault();
 
-          Object.assign(stepData, collectStep(formElement));
+          Object.assign(stepData, collectStep());
           const currentForm = stepForm;
           const isValid = validateStep(formElement);
 
@@ -1731,13 +1853,14 @@ export const forms = {
 
           // Call onSubmit callback
           if (wizardOptions.onSubmit) {
+            submitBtn.disabled = true;
             try {
               await wizardOptions.onSubmit(stepData, currentForm);
             } catch (error) {
               if (wizardOptions.onError) {
                 wizardOptions.onError(error, stepData, currentForm);
               }
-            }
+            } finally { submitBtn.disabled = false; }
           }
         });
       }
@@ -1897,14 +2020,15 @@ export const forms = {
       },
 
       close() {
+        form.destroy();
         backdrop.classList.remove('active');
         modalDiv.classList.remove('active');
         setTimeout(() => {
           backdrop.style.display = 'none';
           modalDiv.style.display = 'none';
           // Clean up
-          document.body.removeChild(backdrop);
-          document.body.removeChild(modalDiv);
+          backdrop.remove();
+          modalDiv.remove();
         }, 300);
       },
 

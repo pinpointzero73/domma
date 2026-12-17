@@ -121,7 +121,7 @@ export function mount(root) {
         copyToClipboard('const isValid = form.validate();');
     });
     $(root).find('[data-action="34"]').on('click', function (event) {
-        copyToClipboard('const data = form.getFormData();');
+        copyToClipboard('const data = form.getSubmitData();');
     });
     $(root).find('[data-action="35"]').on('click', function (event) {
         copyToClipboard('form.setData(newData);');
@@ -145,6 +145,6 @@ export function mount(root) {
         copyToClipboard('onSave: async (data) => await api.save(data)');
     });
     $(root).find('[data-action="42"]').on('click', function (event) {
-        copyToClipboard('onComplete: (data) => console.log(\'Completed:\', data)');
+        copyToClipboard('onSubmit: (data) => console.log(\'Completed:\', data)');
     });
 }

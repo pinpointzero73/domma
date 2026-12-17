@@ -296,3 +296,185 @@ describe('Forma reset()', () => {
         expect(f._getFieldValueByName('vol')).toBe(4);
     });
 });
+
+describe('Navbar Card Dropdowns in forms', () => {
+    const choices = [{value:0,label:'Zero'}, {value:2,label:'Two'}, {value:3,label:'Three', disabled:true}];
+    const click = i => host.querySelectorAll('.navbar-dropdown-item')[i].click();
+    const toggle = () => host.querySelector('.navbar-dropdown-toggle');
+
+    it('uses a typed single key, including zero, and supports reset and replacement', () => {
+        const f = F.create({role:{type:'card-dropdown',options:choices,required:true}});
+        f.renderTo(host);
+        expect(f.validate()).toBe(false);
+        toggle().click();
+        click(1);
+        expect(f.getData().role).toBe(0);
+        expect(f.validate()).toBe(true);
+        expect(toggle().textContent).toContain('Zero');
+        expect(new FormData(form()).get('role')).toBe('0');
+        f.setData({role:2});
+        expect(toggle().textContent).toContain('Two');
+        f.reset();
+        expect(f.validate()).toBe(false);
+        f.destroy();
+    });
+
+    it('keeps multiple choices open until the bar is clicked and submits repeated keys', () => {
+        const f = F.create({skills:{type:'multiselect',options:choices,required:true,formConfig:{dropdown:'cards'}}});
+        f.renderTo(host);
+        expect(f.validate()).toBe(false);
+        toggle().click();
+        click(0);
+        click(1);
+        click(2);
+        expect(toggle().getAttribute('aria-expanded')).toBe('true');
+        expect(f.handleSubmit().data.skills).toEqual([0,2]);
+        expect(new FormData(form()).getAll('skills')).toEqual(['0','2']);
+        toggle().click();
+        expect(toggle().getAttribute('aria-expanded')).toBe('false');
+        f.setData({skills:[2]});
+        expect(host.querySelectorAll('[aria-checked=true]')).toHaveLength(1);
+        f.destroy();
+    });
+
+    it('does not interpret option labels as HTML or allow disabled controls', () => {
+        const f = F.create({role:{type:'select',options:['<img src=x>'],formConfig:{dropdown:'cards',disabled:true}}});
+        f.renderTo(host);
+        expect(toggle().disabled).toBe(true);
+        expect(host.querySelector('img')).toBeNull();
+        expect(host.querySelectorAll('.dm-nc-title')[1].textContent).toBe('<img src=x>');
+        f.destroy();
+    });
+
+    it('keeps multiple selections when navigating a wizard and rejects invalid next steps', () => {
+        const w = F.wizard(host,{schema:{steps:[
+            {title:'One',fields:{skills:{type:'card-dropdown',multiple:true,required:true,options:choices}}},
+            {title:'Two',fields:{title:{type:'string',required:true}}}
+        ]}});
+        host.querySelector('.wizard-next').click();
+        expect(host.querySelector('.wizard-next')).not.toBeNull();
+        toggle().click();
+        click(0);
+        click(1);
+        host.querySelector('.wizard-next').click();
+        expect(w.getStepData().skills).toEqual([0,2]);
+        host.querySelector('.wizard-prev').click();
+        expect(host.querySelectorAll('[aria-checked=true]')).toHaveLength(2);
+        w.destroy();
+    });
+});
+
+describe('Form values and lifecycle', () => {
+    it('isolates same-name forms, errors, focus and conditional controls', () => {
+        const fields = {
+            contact:{type:'boolean'},
+            email:{type:'email',required:true,formConfig:{visibleWhen: values => values.contact}}
+        };
+        F.render(host,fields);
+        const other = document.createElement('div');
+        document.body.append(other);
+        const f = F.create(fields,{}, {errorSummary:true});
+        f.renderTo(other);
+        expect(f.handleSubmit().data).not.toHaveProperty('email');
+        other.querySelector('input').click();
+        expect(f.handleSubmit().isValid).toBe(false);
+        expect(host.querySelector('.has-error')).toBeNull();
+        other.querySelector('[data-error-summary] button').click();
+        expect(document.activeElement).toBe(other.querySelector('[name=email]'));
+        expect(document.activeElement.getAttribute('aria-invalid')).toBe('true');
+        other.querySelector('input').click();
+        expect(f.validate()).toBe(true);
+        expect(new FormData(f.formElement).has('email')).toBe(false);
+    });
+
+    it('retains explicit false and zero and updates native multiselect and checkbox groups', () => {
+        const f = F.create({count:{type:'number',default:7}, flag:{type:'boolean',default:true},
+            teams:{type:'multiselect',options:['a','b']}, codes:{type:'checkbox-group',options:['x','y']}},
+        {count:0,flag:false});
+        f.renderTo(host);
+        f.setData({teams:['a','b'],codes:['x','y']});
+        expect(f.handleSubmit().data).toEqual({count:0,flag:false,teams:['a','b'],codes:['x','y']});
+        host.querySelector('[value=x]').click();
+        expect(f.getData().codes).toEqual(['y']);
+    });
+
+    it('validates cross-field rules against current values without a change event', () => {
+        const f = F.create({a:{}, b:{validate:(v,data) => v === data.a || 'Must match'}});
+        f.renderTo(host);
+        host.querySelector('[name=a]').value = 'a';
+        host.querySelector('[name=b]').value = 'b';
+        expect(f.validate()).toBe(false);
+        host.querySelector('[name=b]').value = 'a';
+        expect(f.handleSubmit()).toMatchObject({isValid:true,data:{a:'a',b:'a'}});
+    });
+
+    it('formats digits, checks completeness and updates the password meter', () => {
+        const f = F.create({phone:{type:'tel',formConfig:{mask:'### ###'}},
+            password:{type:'password',formConfig:{strength:true,reveal:true}}}, {}, {labelPosition:'floating'});
+        f.renderTo(host);
+        const phone = host.querySelector('[name=phone]');
+        phone.value = '12x34';
+        phone.dispatchEvent(new Event('input',{bubbles:true}));
+        expect(phone.value).toBe('123 4');
+        expect(f.validate()).toBe(false);
+        f.setData({phone:'123456',password:'abcdefgh12345678'});
+        expect(f.handleSubmit().data.phone).toBe('123 456');
+        expect(host.querySelector('meter').value).toBe(4);
+        f.reset();
+        expect(host.querySelector('meter').value).toBe(0);
+    });
+
+    it('unbinds listeners when the same host is rendered again', () => {
+        let submits = 0;
+        const f = F.create({name:{}},{},{onSubmit:()=>submits++});
+        f.renderTo(host);
+        const old = form();
+        f.renderTo(host);
+        old.dispatchEvent(new Event('submit',{cancelable:true}));
+        form().dispatchEvent(new Event('submit',{cancelable:true}));
+        expect(submits).toBe(1);
+    });
+});
+
+describe('Form reset and validation timing', () => {
+    it('synchronises cards after native reset and discards a pending edit', async () => {
+        const f = F.create({plan:{type:'card-dropdown',options:['free','pro'],required:true}});
+        f.renderTo(host);
+        f.setData({plan:'pro'});
+        form().reset();
+        await Promise.resolve();
+        expect(f.validate()).toBe(false);
+        expect(host.querySelector('.navbar-dropdown-toggle').textContent).toContain('Choose');
+        f.destroy();
+    });
+
+    it('leaves submit-only errors hidden until submit and clears invalid fields on reset', () => {
+        const f = F.create({email:{type:'email',required:true}},{},{validationMode:'submit',errorSummary:true});
+        f.renderTo(host);
+        const input = host.querySelector('input');
+        input.value = 'bad';
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+        input.dispatchEvent(new Event('blur'));
+        expect(f.errors).toEqual({});
+        expect(f.handleSubmit().isValid).toBe(false);
+        f.reset();
+        expect(f.errors).toEqual({});
+        expect(f.getData().email).toBeNull();
+    });
+
+    it('keeps an error stable between pressing and releasing submit', () => {
+        const f = F.create({name:{required:true}}, {}, {errorSummary:true});
+        f.renderTo(host);
+        f.validate();
+        const button = host.querySelector('[type=submit]');
+        const input = host.querySelector('input');
+        input.value = 'Lee';
+        button.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+        input.dispatchEvent(new Event('blur'));
+        expect(f.errors.name).toBeTruthy();
+        button.dispatchEvent(new Event('pointerup',{bubbles:true}));
+        button.click();
+        expect(f.errors).toEqual({});
+    });
+});
