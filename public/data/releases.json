@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.13.0",
+      "title": "Tooltips and Popovers",
+      "description": "Try the [Tooltip builder](/showcase/elements/tooltip) to compare tap, hover and keyboard behaviour. In the [Popover builder](/showcase/elements/popover), retry a failed load or save a delivery note without losing edits after an error.",
+      "date": "2026-12-17"
+    },
+    {
       "year": "v1.12.0",
       "title": "Accordions",
       "description": "Try the [Accordion builder](/showcase/elements/accordion) to explore nested sections, remember open panels and retry a failed load. Switch between single and multiple expansion and copy the JavaScript for your settings.",
@@ -751,5 +757,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.12.0"
+  "latestVersion": "v1.13.0"
 }
