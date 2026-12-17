@@ -1,3 +1,10 @@
+### v1.14.0 - Toasts and Notifications (2026-12-17)
+
+- Queue messages, group repeated text updates and show task progress. Pause auto-dismiss during keyboard interaction.
+- Prevent invalid toast limits from locking the page and cancelled exits from removing reopened messages.
+- Allow a plain text fallback when desktop delivery fails. Support prompt-free delivery and cancel pending notifications on close.
+- Include updated types and two showcase builders.
+
 ### v1.13.0 - Tooltips and Popovers (2026-12-17)
 
 - Position hints and popovers within the visible viewport and keep arrows aligned near edges. Add optional tap toggling and automatic placement to tooltips.
