@@ -6342,6 +6342,8 @@ html.dm-reduced-motion .navbar.dm-nav-cards .navbar-dropdown.open > .dm-nc-card 
 .domma-tooltip {
     --dm-tooltip-bg: var(--dm-text);
     position: fixed;
+    box-sizing: border-box;
+    width: max-content;
     top: 0;
     left: 0;
     z-index: 10050;
@@ -6351,7 +6353,7 @@ html.dm-reduced-motion .navbar.dm-nav-cards .navbar-dropdown.open > .dm-nc-card 
     border-radius: var(--dm-radius-md);
     font-size: 0.875rem;
     line-height: 1.4;
-    max-width: 250px;
+    max-width: min(250px, var(--dm-visible-width, calc(100vw - 16px)));
     overflow-wrap: break-word;
     pointer-events: none;
     opacity: 0;
@@ -6371,28 +6373,28 @@ html.dm-reduced-motion .navbar.dm-nav-cards .navbar-dropdown.open > .dm-nc-card 
 
 .domma-tooltip[data-position="top"]::before {
     top: 100%;
-    left: 50%;
+    left: var(--dm-tooltip-arrow, 50%);
     transform: translateX(-50%);
     border-top-color: var(--dm-tooltip-bg);
 }
 
 .domma-tooltip[data-position="bottom"]::before {
     bottom: 100%;
-    left: 50%;
+    left: var(--dm-tooltip-arrow, 50%);
     transform: translateX(-50%);
     border-bottom-color: var(--dm-tooltip-bg);
 }
 
 .domma-tooltip[data-position="left"]::before {
     left: 100%;
-    top: 50%;
+    top: var(--dm-tooltip-arrow, 50%);
     transform: translateY(-50%);
     border-left-color: var(--dm-tooltip-bg);
 }
 
 .domma-tooltip[data-position="right"]::before {
     right: 100%;
-    top: 50%;
+    top: var(--dm-tooltip-arrow, 50%);
     transform: translateY(-50%);
     border-right-color: var(--dm-tooltip-bg);
 }
@@ -10213,8 +10215,8 @@ td > .skeleton-text {
     display: flex;
     flex-direction: column;
     width: var(--dm-popover-width, auto);
-    max-width: min(var(--dm-popover-max-width, 20rem), calc(100vw - 16px));
-    max-height: calc(100vh - 16px);
+    max-width: min(var(--dm-popover-max-width, 20rem), var(--dm-visible-width, calc(100vw - 16px)));
+    max-height: var(--dm-visible-height, calc(100vh - 16px));
     background: var(--dm-surface);
     color: var(--dm-text);
     border: 1px solid var(--dm-border);
@@ -10256,6 +10258,12 @@ td > .skeleton-text {
 
 .dm-popover [hidden] {
     display: none;
+}
+
+.dm-popover-error { margin-top: .6rem; color: var(--dm-text); border-inline-start: 3px solid var(--dm-danger); padding-inline-start: .6rem; }
+.dm-popover[aria-busy="true"] { cursor: progress; }
+@media (prefers-reduced-motion: reduce) {
+    .domma-tooltip { transition: none; }
 }
 
 .dm-popover-header {

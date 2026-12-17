@@ -9,6 +9,7 @@
  * Events: show, hide - as `onShow` / `onHide`, `.on()` and `dm:tooltip:show|hide`.
  */
 
+import {visibleRect, loadContent, stopLoad} from './floating.js';
 import Component, {instanceOf} from '../component.js';
 import {fill, flag, num, uniqueId} from './shared.js';
 
@@ -20,7 +21,19 @@ const OPPOSITE = {top: 'bottom', bottom: 'top', left: 'right', right: 'left'};
 const showing = new Set();
 let observer = null;
 
+// A pointer hover need not move keyboard focus to the trigger.
+function escapeHover(event) {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (event.target !== document.body && event.target !== document) return;
+    const hint = [...showing].reverse().find(item => item._hovered);
+    if (!hint) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hint.close({immediate:true});
+}
+
 function watch(tooltip) {
+    document.addEventListener('keydown', escapeHover, true);
     showing.add(tooltip);
     if (observer || typeof MutationObserver === 'undefined' || !document.body) return;
     observer = new MutationObserver(() => {
@@ -33,6 +46,7 @@ function watch(tooltip) {
 
 function unwatch(tooltip) {
     showing.delete(tooltip);
+    if (!showing.size) document.removeEventListener('keydown', escapeHover, true);
     if (!showing.size && observer) {
         observer.disconnect();
         observer = null;
@@ -48,6 +62,12 @@ function unwatch(tooltip) {
 
 /**
  * @typedef {object} TooltipOptions
+ * @property {(request: {target:HTMLElement, signal:AbortSignal}) => string|Node|Promise<string|Node>} [load] - Load fresh text or a node on open
+ * @property {string} [loadingText] - Pending message
+ * @property {string} [errorText] - Message after a failed load
+ * @property {(error:unknown) => void} [onLoadError] - Handle load errors
+ * @property {boolean} [touch=false] - Toggle a hover tooltip by tapping its trigger
+ * @property {boolean} [flip=true] - Try other sides when the preferred side is full
  * @property {string|Node|((target: HTMLElement) => string|Node)} [content] - Tooltip content (falls back to data-tooltip, then title)
  * @property {import('../elements.js').TooltipPosition} [position='top'] - Position relative to element (flips when there is no room)
  * @property {import('../elements.js').TooltipPosition} [placement] - Alias of `position`
@@ -137,10 +157,24 @@ export class Tooltip extends Component {
         for (const {element, event, handler} of this._eventHandlers) element.removeEventListener(event, handler);
         this._eventHandlers = [];
         const el = this.element;
+        const touch = flag(this.options.touch);
+        this._touching = this._hovered = false;
+        if (touch) {
+            this._addEventListener(el, 'pointerdown', e => { this._touching = e.pointerType === 'touch'; });
+            this._addEventListener(el, 'pointerenter', e => { this._touching = e.pointerType === 'touch'; });
+            this._addEventListener(el, 'pointercancel', () => { this._touching = false; });
+        }
         const triggers = String(this.options.trigger || 'hover').split(/\s+/);
         if (triggers.includes('hover')) {
-            this._addEventListener(el, 'mouseenter', () => this.show());
-            this._addEventListener(el, 'mouseleave', () => this.hide());
+            this._addEventListener(el, 'mouseenter', () => {
+                if (this._touching) return;
+                this._hovered = true;
+                this.show();
+            });
+            this._addEventListener(el, 'mouseleave', () => {
+                this._hovered = false;
+                if (!this._touching) this.hide();
+            });
         }
         if (triggers.includes('focus') || triggers.includes('hover')) {
             // A hover tooltip shows for keyboard focus too, not for the focus a click gives.
@@ -148,15 +182,21 @@ export class Tooltip extends Component {
             this._addEventListener(el, 'focusin', (e) => {
                 let visible = true;
                 try { visible = e.target.matches(':focus-visible'); } catch { /* old engine */ }
-                if (!keyboardOnly || visible) this.show();
+                if (!this._touching && (!keyboardOnly || visible)) this.show();
             });
             this._addEventListener(el, 'focusout', () => this.hide());
         }
-        if (triggers.includes('click')) {
-            this._addEventListener(el, 'click', () => this.toggle());
+        if (touch || triggers.includes('click')) {
+            this._addEventListener(el, 'click', e => {
+                if (triggers.includes('click') || (this._touching && e.detail !== 0)) this.toggle();
+                this._touching = false;
+            });
         }
         this._addEventListener(el, 'keydown', (e) => {
-            if (e.key === 'Escape' && this._visible) this.hide({immediate: true});
+            if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat || (!this._visible && !this._timers.show)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            this.hide({immediate:true});
         });
     }
 
@@ -171,10 +211,9 @@ export class Tooltip extends Component {
         bubble.className = `domma-tooltip${o.className ? ' ' + o.className : ''}`;
         bubble.id = uniqueId('dm-tooltip');
         bubble.setAttribute('role', 'tooltip');
-        if (o.maxWidth) bubble.style.maxWidth = typeof o.maxWidth === 'number' ? `${o.maxWidth}px` : String(o.maxWidth);
+
         if (!flag(o.animation, true)) bubble.style.transition = 'none';
         this._bubble = bubble;
-        this._write();
         document.body.appendChild(bubble);
         const ids = (this.element.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
         if (!ids.includes(bubble.id)) this.element.setAttribute('aria-describedby', [...ids, bubble.id].join(' '));
@@ -201,10 +240,16 @@ export class Tooltip extends Component {
         const bubble = this._bubble;
         if (!bubble) return;
         const r = this.element.getBoundingClientRect();
+        const view = visibleRect();
+        const width = this.options.maxWidth;
+        const limit = typeof width === 'number' ? width + 'px' : width;
+        bubble.style.setProperty('--dm-visible-width', Math.max(1, view.width - 16) + 'px');
+        bubble.style.maxWidth = limit ? 'min(' + limit + ', var(--dm-visible-width))' : '';
+        bubble.style.maxHeight = Math.max(1, view.height - 16) + 'px';
+        bubble.style.overflow = bubble.scrollHeight > bubble.clientHeight ? 'hidden' : '';
         const b = bubble.getBoundingClientRect();
         const gap = num(this.options.offset, 8);
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
+
         const at = (side) => {
             switch (side) {
                 case 'bottom': return {top: r.bottom + gap, left: r.left + (r.width - b.width) / 2};
@@ -213,18 +258,42 @@ export class Tooltip extends Component {
                 default: return {top: r.top - b.height - gap, left: r.left + (r.width - b.width) / 2};
             }
         };
-        const fits = (p) => p.top >= 0 && p.left >= 0 && p.top + b.height <= vh && p.left + b.width <= vw;
-        let side = OPPOSITE[this.options.position] ? this.options.position : 'top';
-        let pos = at(side);
-        if (!fits(pos) && fits(at(OPPOSITE[side]))) {
-            side = OPPOSITE[side];
-            pos = at(side);
+        const room = {
+            top:r.top - view.top, bottom:view.bottom - r.bottom,
+            left:r.left - view.left, right:view.right - r.right
+        };
+        const surplus = side => room[side] - gap - 8 - (['left','right'].includes(side) ? b.width : b.height);
+        const best = Object.keys(room).sort((a,b) => surplus(b) - surplus(a));
+        const preferred = this.options.position;
+        let side = preferred === 'auto' ? best[0] : OPPOSITE[preferred] ? preferred : 'top';
+        if (flag(this.options.flip, true) && surplus(side) < 0) {
+            side = surplus(OPPOSITE[side]) >= 0 ? OPPOSITE[side] : best[0];
         }
-        pos.left = Math.min(Math.max(8, pos.left), Math.max(8, vw - b.width - 8));
-        pos.top = Math.min(Math.max(8, pos.top), Math.max(8, vh - b.height - 8));
+        const pos = at(side);
+        pos.left = Math.max(view.left + 8, Math.min(pos.left, view.right - b.width - 8));
+        pos.top = Math.max(view.top + 8, Math.min(pos.top, view.bottom - b.height - 8));
+        const vertical = side === 'top' || side === 'bottom';
+        const centre = vertical ? r.left + r.width / 2 - pos.left : r.top + r.height / 2 - pos.top;
+        const limitArrow = (vertical ? b.width : b.height) - 10;
+        bubble.style.setProperty('--dm-tooltip-arrow', Math.max(10, Math.min(limitArrow, centre)) + 'px');
         bubble.style.top = `${Math.round(pos.top)}px`;
         bubble.style.left = `${Math.round(pos.left)}px`;
         bubble.dataset.position = side;
+    }
+
+    _outside = event => {
+        if (!this.element.contains(event.target)) this.close({immediate:true});
+    };
+
+    _unbindOpen() {
+        window.removeEventListener('scroll', this._onScroll, {capture:true});
+        window.removeEventListener('resize', this._onScroll);
+        window.visualViewport?.removeEventListener('resize', this._onScroll);
+        window.visualViewport?.removeEventListener('scroll', this._onScroll);
+        document.removeEventListener('pointerdown', this._outside, true);
+        this._observer?.disconnect();
+        this._observer = null;
+        stopLoad(this);
     }
 
     _onScroll = () => {
@@ -240,21 +309,35 @@ export class Tooltip extends Component {
      * @returns {this}
      */
     open() {
+        if (this._destroyed) return this;
         this._clear('hide');
         if (this._visible || this._timers.show) return this;
         const run = () => {
             this._timers.show = null;
-            if (!this.element.isConnected) return;
+            if (!this.element.isConnected) {
+                this._unbindOpen();
+                return;
+            }
+            this._clear('fade');
             if (!this._bubble) this._make();
             this._visible = true;
-            this._place();
+            this.reload();
+            if (!this._visible) return;
             void this._bubble.offsetHeight;
             this._bubble.classList.add('show');
             window.addEventListener('scroll', this._onScroll, {capture: true, passive: true});
             window.addEventListener('resize', this._onScroll, {passive: true});
+            window.visualViewport?.addEventListener('resize', this._onScroll);
+            window.visualViewport?.addEventListener('scroll', this._onScroll);
+            if (typeof ResizeObserver !== 'undefined') {
+                this._observer = new ResizeObserver(this._onScroll);
+                this._observer.observe(this._bubble);
+                this._observer.observe(this.element);
+            }
             watch(this);
             this._fire('show', this);
         };
+        if (flag(this.options.touch)) document.addEventListener('pointerdown', this._outside, true);
         const ms = num(this.options.delay, 0);
         if (ms > 0) this._timers.show = setTimeout(run, ms);
         else run();
@@ -268,13 +351,17 @@ export class Tooltip extends Component {
      */
     close(opts = {}) {
         this._clear('show');
-        if (!this._visible || this._timers.hide) return this;
+        if (opts.immediate) this._clear('hide');
+        if (!this._visible) {
+            document.removeEventListener('pointerdown', this._outside, true);
+            return this;
+        }
+        if (this._timers.hide) return this;
         const run = () => {
             this._timers.hide = null;
             this._visible = false;
             unwatch(this);
-            window.removeEventListener('scroll', this._onScroll, {capture: true});
-            window.removeEventListener('resize', this._onScroll);
+            this._unbindOpen();
             const bubble = this._bubble;
             if (bubble) bubble.classList.remove('show');
             const fade = flag(this.options.animation, true) && !opts.immediate ? 150 : 0;
@@ -310,7 +397,7 @@ export class Tooltip extends Component {
      * @returns {this}
      */
     toggle() {
-        return this._visible ? this.close() : this.open();
+        return this._visible || this._timers.show ? this.close() : this.open();
     }
 
     /** @returns {boolean} */
@@ -323,12 +410,26 @@ export class Tooltip extends Component {
         return this._visible;
     }
 
+    /** Refresh a visible tooltip, cancelling an unfinished load. */
+    reload() {
+        if (!this._visible) return this;
+        if (typeof this.options.load === 'function') {
+            loadContent(this, this._bubble, () => this._place());
+        } else {
+            stopLoad(this);
+            this._write();
+            this._place();
+        }
+        return this;
+    }
+
     /**
      * Update tooltip content.
      * @param {TooltipOptions['content']} content
      * @returns {this}
      */
     setContent(content) {
+        stopLoad(this);
         this.options.content = content;
         this._write();
         if (this._visible) this._place();
@@ -355,16 +456,17 @@ export class Tooltip extends Component {
 
     _applyOptions() {
         this._bindTrigger();
-        this._write();
-        if (this._visible) this._place();
+        document.removeEventListener('pointerdown', this._outside, true);
+        if (flag(this.options.touch) && (this._visible || this._timers.show)) {
+            document.addEventListener('pointerdown', this._outside, true);
+        }
+        this.reload();
     }
 
     destroy() {
         Object.values(this._timers || {}).forEach(clearTimeout);
-        if (this._bubble) {
-            window.removeEventListener('scroll', this._onScroll, {capture: true});
-            window.removeEventListener('resize', this._onScroll);
-        }
+        this._destroyed = true;
+        this._unbindOpen();
         this._unmake();
         this._visible = false;
         unwatch(this);

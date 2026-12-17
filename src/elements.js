@@ -24,6 +24,7 @@ import {loadOption} from './globals.js';
 // One implementation per component (src/components/); the <domma-*> tags are shells over them
 import Card from './components/card.js';
 import Modal, {createModal, showModal} from './components/modal.js';
+import {menuTriggers} from './components/floating.js';
 import Tooltip, {tooltipsFor} from './components/tooltip.js';
 import ThemePicker from './components/theme-picker.js';
 import Badge, {NumberBadge} from './components/badge.js';
@@ -44,7 +45,7 @@ import {registerComponents as defineTags} from './web-components/index.js';
 // ============================================
 
 /** @typedef {'fade'|'slide'|'zoom'|'none'} AnimationType */
-/** @typedef {'top'|'bottom'|'left'|'right'} TooltipPosition */
+/** @typedef {'top'|'bottom'|'left'|'right'|'auto'} TooltipPosition */
 /**
  * @typedef {'bottom-start'|'bottom-end'|'top-start'|'top-end'|'left-start'|'left-end'|'right-start'|'right-end'} DropdownPosition
  */
@@ -1790,6 +1791,7 @@ class Dropdown extends Component {
 
         this._menu = document.createElement('div');
         this._menu.className = 'domma-dropdown-menu';
+        menuTriggers.set(this._menu, this.element);
         if (!opts.animation) this._menu.style.transition = 'none';
         this._renderMenu();
         document.body.appendChild(this._menu);

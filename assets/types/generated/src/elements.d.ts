@@ -201,7 +201,7 @@
 /** @type {Elements} */
 export const elements: Elements;
 export type AnimationType = "fade" | "slide" | "zoom" | "none";
-export type TooltipPosition = "top" | "bottom" | "left" | "right";
+export type TooltipPosition = "top" | "bottom" | "left" | "right" | "auto";
 export type DropdownPosition = "bottom-start" | "bottom-end" | "top-start" | "top-end" | "left-start" | "left-end" | "right-start" | "right-end";
 export type ToastPosition = "top-left" | "top-right" | "top-center" | "bottom-left" | "bottom-right" | "bottom-center";
 export type ToastType = "default" | "success" | "error" | "warning" | "info";

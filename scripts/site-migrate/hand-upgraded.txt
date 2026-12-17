@@ -184,3 +184,7 @@ showcase/elements/tabs/builder
 showcase/elements/tabs/demo
 pages/showcase/elements/accordion.md
 showcase/elements/accordion/builder
+pages/showcase/elements/tooltip.md
+pages/showcase/elements/popover.md
+showcase/elements/tooltip/builder
+showcase/elements/popover/builder
