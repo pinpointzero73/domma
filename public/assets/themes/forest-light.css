@@ -214,7 +214,8 @@
     --dm-primary-text: #ffffff;
     --dm-primary-hover-text: #1a1a1a;
     --dm-secondary-text: #ffffff;
-    --dm-secondary-hover-text: #1a1a1a;
+    --dm-secondary-hover-text: #ffffff;
+    --dm-danger-text: #ffffff;
     --dm-success-text: #1a1a1a;
     --dm-success-hover-text: #1a1a1a;
     --dm-info-text: #ffffff;

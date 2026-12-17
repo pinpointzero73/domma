@@ -151,6 +151,7 @@
     "backToTop": "BackToTopOptions",
     "badge": "BadgeOptions",
     "breadcrumbs": "BreadcrumbsOptions",
+    "button": "ButtonOptions",
     "buttonGroup": "ButtonGroupOptions",
     "card": "CardOptions",
     "carousel": "CarouselOptions",
@@ -873,6 +874,14 @@
       }
     },
     "ButtonGroupOptions": {
+      "named": {
+        "kind": "boolean",
+        "doc": "Index mode. Use named: true for unique data-value strings"
+      },
+      "notifyOnSet": {
+        "kind": "boolean",
+        "doc": "Emit change for setValue calls"
+      },
       "mode": {
         "kind": "enum",
         "values": [
@@ -893,6 +902,103 @@
         "kind": "function",
         "nullable": true,
         "doc": "Selection changed (index -1 from selectAll/deselectAll)"
+      }
+    },
+    "ButtonOptions": {
+      "variant": {
+        "kind": "enum",
+        "values": [
+          "primary",
+          "secondary",
+          "success",
+          "danger",
+          "warning",
+          "info"
+        ]
+      },
+      "appearance": {
+        "kind": "enum",
+        "values": [
+          "solid",
+          "link",
+          "outline",
+          "soft",
+          "ghost",
+          "raised"
+        ]
+      },
+      "size": {
+        "kind": "enum",
+        "values": [
+          "xs",
+          "sm",
+          "md",
+          "lg",
+          "xl"
+        ]
+      },
+      "icon": {
+        "kind": "string"
+      },
+      "iconPosition": {
+        "kind": "enum",
+        "values": [
+          "start",
+          "end"
+        ]
+      },
+      "badge": {
+        "kind": "string",
+        "kinds": [
+          "string",
+          "number"
+        ]
+      },
+      "toggle": {
+        "kind": "boolean"
+      },
+      "pressed": {
+        "kind": "boolean"
+      },
+      "confirm": {
+        "kind": "string",
+        "doc": "Label for the second click. Escape cancels."
+      },
+      "preventDoubleClick": {
+        "kind": "boolean"
+      },
+      "loadingText": {
+        "kind": "string"
+      },
+      "successText": {
+        "kind": "string"
+      },
+      "errorText": {
+        "kind": "string"
+      },
+      "feedbackMs": {
+        "kind": "number"
+      },
+      "onChange": {
+        "kind": "function"
+      },
+      "action": {
+        "kind": "function"
+      },
+      "onError": {
+        "kind": "function"
+      },
+      "menu": {
+        "kind": "array",
+        "of": {
+          "kind": "object"
+        }
+      },
+      "menuLabel": {
+        "kind": "string"
+      },
+      "onSelect": {
+        "kind": "function"
       }
     },
     "CardOptions": {
@@ -1165,8 +1271,8 @@
       "accentStyle": {
         "kind": "enum",
         "values": [
-          "border",
           "solid",
+          "border",
           "glow",
           "overlay",
           "underline"
@@ -2984,8 +3090,8 @@
       "accentStyle": {
         "kind": "enum",
         "values": [
-          "border",
           "solid",
+          "border",
           "glow",
           "overlay",
           "underline"
@@ -3726,8 +3832,8 @@
       "dropdown": {
         "kind": "enum",
         "values": [
-          "list",
-          "cards"
+          "cards",
+          "list"
         ],
         "doc": "Layout for top-level dropdowns"
       },

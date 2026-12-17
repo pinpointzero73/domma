@@ -254,6 +254,11 @@
           "section": "breadcrumbs"
         },
         {
+          "text": "Buttons",
+          "url": "showcase/elements/button/index.html",
+          "section": "button"
+        },
+        {
           "text": "Button Group",
           "url": "showcase/elements/button-group/index.html",
           "section": "button-group"

@@ -4,6 +4,7 @@
 export function mount(root) {
         // Examples: Programmatic Control
     const progGroup = E.buttonGroup(root.querySelector('#programmatic-group'), {
+            notifyOnSet: true,
             mode: 'multiple',
             onChange: (values) => {
                 $(root).find('#prog-value').text(JSON.stringify(values));

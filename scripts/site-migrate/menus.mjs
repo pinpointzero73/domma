@@ -76,7 +76,7 @@ const ICONS = {
     'Skeleton': 'list', 'Timer': 'stopwatch', 'Toast': 'message-square', 'Grid': 'grid',
     'Accessibility & Text': 'type', 'Icons': 'image', 'Flags': 'flag', 'Themes': 'palette', 'Forms': 'document-text',
     'Elements': 'grid', 'Accordion': 'chevrons-down', 'Autocomplete': 'search', 'Avatar': 'user', 'Badge': 'badge',
-    'Breadcrumbs': 'chevrons-right', 'Button Group': 'sliders', 'Card': 'square', 'Carousel': 'images',
+    'Breadcrumbs': 'chevrons-right', 'Buttons': 'mouse-pointer', 'Button Group': 'sliders', 'Card': 'square', 'Carousel': 'images',
     'Chooser': 'check-square', 'Command Palette': 'search', 'Context Menu': 'mouse-pointer', 'Dialog': 'message-circle', 'Dropdown': 'chevron-down', 'Dropzone': 'upload',
     'Editor': 'edit', 'Focus Trap': 'lock', 'Footer': 'panel-bottom', 'Hero': 'panel-top', 'List Group': 'list-bullet', 'Modal': 'window',
     'Navbar': 'menu', 'Pillbox': 'tags', 'Popover': 'chat', 'Progression': 'trending-up', 'Range Slider': 'sliders', 'Signature': 'feather',

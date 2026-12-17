@@ -74,8 +74,11 @@
  * @property {(options?: CookieConsentOptions) => CookieConsentInstance} cookieConsent - The page's cookie consent banner (one per page)
  * @property {(selector?: string|HTMLElement|null, options?: import('./components/back-to-top.js').BackToTopOptions) => import('./components/back-to-top.js').BackToTopInstance} backToTop
  *   Create a BackToTop button: a button / link selector is used as the button, anything else adds one
+ * @property {(selector: string|HTMLElement, options?: import('./components/button.js').ButtonOptions) => Button|null} button - Enhance a button with feedback, toggle or split actions
  * @property {{
- *   (selector: string|HTMLElement, options?: ButtonGroupOptions): (ButtonGroupInstance & {all(): ButtonGroup[]})|null,
+ *   (selector: string|HTMLElement, options?: ButtonGroupOptions): ButtonGroupInstance|null,
+ *   (selector: string|HTMLElement, options: NamedButtonGroupOptions): (ButtonGroup<string> & {all(): ButtonGroup<string>[]})|null,
+ *   all(selector: string|HTMLElement, options: NamedButtonGroupOptions): ButtonGroup<string>[],
  *   all(selector: string|HTMLElement, options?: ButtonGroupOptions): ButtonGroup[]
  * }} buttonGroup
  *   A button group on every match; returns the first (with `all()` for the rest). `E.buttonGroup.all()`
@@ -909,6 +912,14 @@ export type DialogOptions = {
 };
 export type ButtonGroupOptions = {
     /**
+     * - Index mode. Use named: true for unique data-value strings
+     */
+    named?: false | undefined;
+    /**
+     * - Emit change for setValue calls
+     */
+    notifyOnSet?: boolean | undefined;
+    /**
      * - 'single' behaves like radios, 'multiple' like checkboxes
      */
     mode?: "multiple" | "single" | undefined;
@@ -924,6 +935,10 @@ export type ButtonGroupOptions = {
      * - Selection changed (index -1 from selectAll/deselectAll)
      */
     onChange?: ((value: number | number[] | null, index: number, button: HTMLElement | null) => void) | null | undefined;
+};
+export type NamedButtonGroupOptions = Omit<ButtonGroupOptions, "named" | "onChange"> & {
+    named: true;
+    onChange?: (value: string | string[] | null, index: number, button: HTMLElement | null) => void;
 };
 /**
  * A button group. `E.buttonGroup()` returns the first instance; `all()` (non-enumerable) lists every
@@ -1092,7 +1107,7 @@ export type NavbarOptions = {
     /**
      * - Layout for top-level dropdowns
      */
-    dropdown?: "list" | "cards" | undefined;
+    dropdown?: "cards" | "list" | undefined;
     /**
      * - Card icon treatment
      */
@@ -1896,7 +1911,7 @@ export type DatePickerOptions = {
 export type DatePickerInstance = DatePicker;
 export type ChooserBadge = {
     text: string;
-    type?: "primary" | "success" | "danger" | "warning" | "info" | undefined;
+    type?: "success" | "primary" | "danger" | "warning" | "info" | undefined;
 };
 export type ChooserOption = {
     value: string | number;
@@ -1953,7 +1968,7 @@ export type ChooserOptions = {
     /**
      * - Visual style of the selected state
      */
-    accentStyle?: "border" | "solid" | "glow" | "overlay" | "underline" | undefined;
+    accentStyle?: "solid" | "border" | "glow" | "overlay" | "underline" | undefined;
     /**
      * - Soft outer glow on the selected option
      */
@@ -1965,7 +1980,7 @@ export type ChooserOptions = {
     /**
      * - Shadow weight applied to every option
      */
-    shadow?: "none" | "sm" | "md" | "lg" | "xl" | undefined;
+    shadow?: "sm" | "md" | "lg" | "xl" | "none" | undefined;
     /**
      * - Optional shadow tint - any CSS colour string
      */
@@ -2046,13 +2061,19 @@ export type Elements = {
      */
     backToTop: (selector?: string | HTMLElement | null, options?: import("./components/back-to-top.js").BackToTopOptions) => import("./components/back-to-top.js").BackToTopInstance;
     /**
+     * - Enhance a button with feedback, toggle or split actions
+     */
+    button: (selector: string | HTMLElement, options?: import("./components/button.js").ButtonOptions) => Button | null;
+    /**
      *   A button group on every match; returns the first (with `all()` for the rest). `E.buttonGroup.all()`
      *   returns them as an array. A selector that matches nothing returns null.
      */
     buttonGroup: {
-        (selector: string | HTMLElement, options?: ButtonGroupOptions): (ButtonGroupInstance & {
-            all(): ButtonGroup[];
+        (selector: string | HTMLElement, options?: ButtonGroupOptions): ButtonGroupInstance | null;
+        (selector: string | HTMLElement, options: NamedButtonGroupOptions): (ButtonGroup<string> & {
+            all(): ButtonGroup<string>[];
         }) | null;
+        all(selector: string | HTMLElement, options: NamedButtonGroupOptions): ButtonGroup<string>[];
         all(selector: string | HTMLElement, options?: ButtonGroupOptions): ButtonGroup[];
     };
     /**
@@ -3476,10 +3497,15 @@ declare class CookieConsent extends Component {
 }
 /**
  * @typedef {object} ButtonGroupOptions
+ * @property {false} [named=false] - Index mode. Use named: true for unique data-value strings
+ * @property {boolean} [notifyOnSet=false] - Emit change for setValue calls
  * @property {'single'|'multiple'} [mode='single'] - 'single' behaves like radios, 'multiple' like checkboxes
  * @property {string} [activeClass='active'] - Class on active buttons
  * @property {boolean} [allowEmpty=false] - Single mode: clicking the active button deselects it
  * @property {((value: number|number[]|null, index: number, button: HTMLElement|null) => void)|null} [onChange] - Selection changed (index -1 from selectAll/deselectAll)
+ */
+/**
+ * @typedef {Omit<ButtonGroupOptions, 'named'|'onChange'> & {named: true, onChange?: (value: string|string[]|null, index: number, button: HTMLElement|null) => void}} NamedButtonGroupOptions
  */
 /**
  * A button group. `E.buttonGroup()` returns the first instance; `all()` (non-enumerable) lists every
@@ -3488,8 +3514,9 @@ declare class CookieConsent extends Component {
  */
 /**
  * Toggle group over a container's `.btn` children.
+ * @template {number|string} [T=number]
  */
-declare class ButtonGroup extends Component {
+declare class ButtonGroup<T extends number | string = number> extends Component {
     static defaults: {
         mode: string;
         activeClass: string;
@@ -3503,38 +3530,21 @@ declare class ButtonGroup extends Component {
     constructor(selector: string | HTMLElement, options?: ButtonGroupOptions);
     _init(): void;
     buttons: Element[] | undefined;
-    _handleClick(btn: any, index: any): void;
-    /**
-     * Get the current value(s)
-     * @returns {number|number[]|null} Index (single) or array of indices (multiple)
-     */
-    getValue(): number | number[] | null;
-    /**
-     * Get the active button element(s)
-     * @returns {HTMLElement|HTMLElement[]|null}
-     */
+    _original: (string | null)[][][] | undefined;
+    _role: string | null | undefined;
+    _value(btn: any): any;
+    _sync(): void;
+    _apply(chosen: any, index?: number, notify?: boolean): this;
+    _selected(): Element[];
+    /** @returns {T|T[]|null} */
+    getValue(): T | T[] | null;
+    /** @returns {HTMLElement|HTMLElement[]|null} */
     getActive(): HTMLElement | HTMLElement[] | null;
-    /**
-     * Set the active button(s) by index
-     * @param {number|number[]} value - Index or array of indices
-     * @returns {this}
-     */
-    setValue(value: number | number[]): this;
-    /**
-     * Toggle a specific button by index
-     * @param {number} index
-     * @returns {this}
-     */
-    toggle(index: number): this;
-    /**
-     * Select all buttons (multiple mode only)
-     * @returns {this}
-     */
+    /** @param {T|T[]|null} value */
+    setValue(value: T | T[] | null): this;
+    /** @param {T} value */
+    toggle(value: T): this;
     selectAll(): this;
-    /**
-     * Deselect all buttons
-     * @returns {this}
-     */
     deselectAll(): this;
 }
 /**
@@ -3711,6 +3721,8 @@ declare class Navbar extends Component {
     }): this;
     /** @returns {NavbarItem[]} Checked choices, in original item order. */
     getSelectedItems(): NavbarItem[];
+    /** Dismiss open dropdowns without moving focus. */
+    closeDropdowns(): this;
     _syncCardGroups(): void;
     /**
      * Render a list of nav items as <li> markup, recursing into `items` so
@@ -5155,5 +5167,6 @@ declare class DatePicker extends Component {
     /** Move the keyboard cursor, following it into the next month if need be. */
     _moveFocus(date: any): void;
 }
+import Button from './components/button.js';
 import Component from './component.js';
 export { TreeView, ContextMenu, Sortable, InputGroup, Popover, FocusTrap, CommandPalette, SplitPane, VirtualList, Dropzone, RangeSlider };

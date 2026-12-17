@@ -173,8 +173,16 @@ export function placeNavbarCard(menu, from = null) {
     const shift = Math.round(left - want);
     menu.style.setProperty('--dm-nc-shift', shift + 'px');
     menu.style.setProperty('--dm-nc-caret', Math.round(centre - left) + 'px');
-    menu.style.setProperty('--dm-nc-available', Math.max(100, window.innerHeight - top - 16) + 'px');
-    menu.classList.toggle('dm-nc-scroll', menu.scrollHeight > window.innerHeight - top - 16);
+    // Split actions may be fixed near the bottom edge. Measure from the trigger
+    // so a resize can also move an open panel back below it.
+    const split = !!menu.closest('.btn-split');
+    const below = window.innerHeight - (split ? bounds.bottom + 12 : top) - 16;
+    const above = bounds.top - 28;
+    const flip = split && menu.scrollHeight > below && above > below;
+    const available = Math.max(100, flip ? above : below);
+    menu.classList.toggle('dm-nc-above', flip);
+    menu.style.setProperty('--dm-nc-available', available + 'px');
+    menu.classList.toggle('dm-nc-scroll', menu.scrollHeight > available);
     if (!from || !menu.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
         || document.documentElement.classList.contains('dm-reduced-motion')) return;
     menu.dataset.ncMorph = '1';

@@ -289,6 +289,7 @@ Control selections via JavaScript methods:
 
 ```
 const group = Domma.elements.buttonGroup('#programmatic-group', {
+    notifyOnSet: true,
     mode: 'multiple',
     onChange: (values) => {
         $('#prog-value').text(JSON.stringify(values));
@@ -378,14 +379,18 @@ function updateFilters() {
 
 ## Best Practices
 
-### Accessibility
+### Accessibility and named values
 
-- **Use Semantic Buttons** - Always use ```` elements, not ```` or ``[tags]()
+Use native buttons with type="button" and label the group. Domma synchronises `aria-pressed` on initialisation, clicks and API calls. Arrow keys move between enabled buttons. Home and End reach the first and last. Single mode selects on focus movement. In multiple mode use Space or Enter to toggle the focused button.
+
+Use `btn-group-segmented` for a view switcher or `btn-group-wrap` for a row that wraps. The [Buttons builder and toolbar](/showcase/elements/button) show both split actions and named values.
+
+Set `named: true` and a unique `data-value` on each button to use strings instead of indexes. Set `notifyOnSet: true` to fire `onChange` once when `setValue` changes the selection. Existing calls stay silent by default. The default remains numeric indexes.
 
 ### Performance
 
 - **Single Initialisation** - Initialise once, use programmatic methods for changes
-- **Event Delegation** - Component uses event delegation internally - no need to rebind after updates
+- **Changed markup** - Reinitialise the group after replacing its buttons.
 - **Destroy When Removed** - Call `.destroy()` when removing from DOM to clean up listeners
 - **Throttle onChange** - If onChange triggers expensive operations, use `_.throttle()` or `_.debounce()`
 - **Cache DOM Queries** - Store component instance instead of re-selecting: `const group
@@ -437,15 +442,7 @@ function updateFilters() {
 </div>
 
 <script>
-const group = Domma.elements.buttonGroup('.btn-group', {
-    mode: 'single',
-    onChange: (value, index, button) => {
-        // Update ARIA states
-        group.buttons.forEach((btn, i) => {
-            btn.setAttribute('aria-pressed', i === value);
-        });
-    }
-});
+Domma.elements.buttonGroup('.btn-group', {mode: 'single'});
 </script>
 ```
 
@@ -457,9 +454,11 @@ const group = Domma.elements.buttonGroup('.btn-group', {
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `mode` | String | `'single'` | Selection mode. `'single'` = radio (one active), `'multiple'` = checkbox (many active) |
+| `notifyOnSet` | Boolean | `false` | Fire onChange when setValue changes the selection |
+| `named` | Boolean | `false` | Read unique string values from data-value |
 | `activeClass` | String | `'active'` | CSS class applied to active/selected buttons |
 | `allowEmpty` | Boolean | `false` | In single mode, allow deselecting all buttons (clicking active button deselects it) |
-| `onChange` | Function | `null` | Callback fired when selection changes. Receives `(value, index, button)`. Value is index (single) or array (multiple) |
+| `onChange` | Function | `null` | Callback fired when selection changes. Receives `(value, index, button)`. Value is an index or name in single mode and an array in multiple mode |
 [/table]
 
 ### Methods
@@ -467,10 +466,10 @@ const group = Domma.elements.buttonGroup('.btn-group', {
 [table striped="true"]
 | Method | Parameters | Returns | Description |
 | --- | --- | --- | --- |
-| `getValue()` | - | Number \| Number[] \| null | Get active button index (single mode) or array of indices (multiple mode). Returns null if none active |
+| `getValue()` | - | Number \| Number[] \| null | Read the selected index or name, null for no single selection, or an array in multiple mode |
 | `getActive()` | - | HTMLElement \| HTMLElement[] \| null | Get active button element (single) or array of elements (multiple). Returns null if none active |
-| `setValue(value)` | Number \| Number[] | this | Set active button(s) by index. Pass single index (single mode) or array of indices (multiple). Chainable |
-| `toggle(index)` | Number | this | Toggle a specific button by index. In single mode, selects it. In multiple mode, toggles it. Chainable |
+| `setValue(value)` | Number \| Number[] | this | Select enabled buttons by index or name. Pass single index (single mode) or array of indices (multiple). Chainable |
+| `toggle(index)` | Number | this | Toggle by index or name. In single mode, selects it. In multiple mode, toggles it. Chainable |
 | `selectAll()` | - | this | Select all buttons. Only works in `mode: 'multiple'`. Chainable |
 | `deselectAll()` | - | this | Deselect all buttons. Works in both single and multiple modes. Chainable |
 | `destroy()` | - | void | Remove event listeners and clean up. Call before removing from DOM |
@@ -483,7 +482,7 @@ const group = Domma.elements.buttonGroup('.btn-group', {
 | --- | --- | --- |
 | `onChange` | `(value, index, button)` | Fired when selection changes (button clicked or programmatic change).  
  **value:** Active index (single) or array of indices (multiple)  
- **index:** Index of button that triggered change (-1 for selectAll/deselectAll)  
+ **index:** Index of button that triggered change (-1 for setValue, selectAll and deselectAll)
  **button:** Button element that triggered change (null for selectAll/deselectAll) |
 [/table]
 
