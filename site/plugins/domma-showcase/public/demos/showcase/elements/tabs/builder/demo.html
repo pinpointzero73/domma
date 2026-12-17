@@ -1,0 +1,19 @@
+<div class="forms-lab">
+    <div class="fl-options">
+        <label>Layout<select class="form-select" name="layout"><option value="scroll">Scroll</option><option value="wrap">Wrap</option><option value="vertical">Vertical</option></select></label>
+        <label>Activation<select class="form-select" name="activation"><option value="auto">Automatic</option><option value="manual">Enter or Space</option></select></label>
+        <label><input type="checkbox" name="pills"> Pill style</label>
+        <label><input type="checkbox" name="remember"> Remember selection</label>
+        <label><input type="checkbox" name="lazy" checked> Load on demand</label>
+        <label><input type="checkbox" name="fail"> Fail first load</label>
+    </div>
+    <p>Explore a sample workspace with arrow keys, Home and End. Billing is disabled. To test saved selection, enable it, choose a tab and rebuild.</p>
+    <div class="workspace"></div>
+    <div class="d-flex gap-2 flex-wrap mt-3">
+        <button type="button" class="btn btn-outline prev">Previous</button>
+        <button type="button" class="btn btn-primary next">Next</button>
+        <button type="button" class="btn btn-outline rebuild">Rebuild</button>
+    </div>
+    <div role="status" class="fl-result"></div>
+    <details><summary>Generated JavaScript</summary><button type="button" class="btn btn-sm btn-outline copy">Copy code</button><pre><code></code></pre></details>
+</div>

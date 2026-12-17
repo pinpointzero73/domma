@@ -453,12 +453,20 @@ describe('Domma.utils - Collection Utilities', () => {
     expect(array).toContain(result[0]); // Check if elements are from original array
   });
 
-  it('utils.shuffle() should return a shuffled array', () => {
+  it('utils.shuffle() swaps elements on a copy with controlled random draws', () => {
     const array = [1, 2, 3, 4, 5];
-    const result = Domma.utils.shuffle(array);
-    expect(result.length).toBe(5);
-    expect(result).not.toEqual(array); // Very high probability it's shuffled
-    expect(result.sort()).toEqual(array.sort()); // But contains same elements
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      expect(Domma.utils.shuffle(array)).toEqual([2, 3, 4, 5, 1]);
+      // Choosing each current index is also a valid permutation.
+      random.mockReturnValue(0.99);
+      const unchanged = Domma.utils.shuffle(array);
+      expect(unchanged).toEqual([1, 2, 3, 4, 5]);
+      expect(unchanged).not.toBe(array);
+      expect(array).toEqual([1, 2, 3, 4, 5]);
+    } finally {
+      random.mockRestore();
+    }
   });
 
   it('utils.size() should return the size of the collection', () => {
