@@ -883,6 +883,38 @@ export type DialogOptions = {
      * - Prompt: input type
      */
     inputType?: string | undefined;
+    /**
+     * - Visible prompt label
+     */
+    inputLabel?: string | undefined;
+    /**
+     * - Prompt: reject empty and invalid native input
+     */
+    inputRequired?: boolean | undefined;
+    /**
+     * - Confirm: type this exact text to enable the action
+     */
+    confirmPhrase?: string | undefined;
+    /**
+     * - Prompt: return a message or false to stay open
+     */
+    validate?: ((value: string) => string | boolean | void | Promise<string | boolean | void>) | undefined;
+    /**
+     * - Check or save before resolving. Return false or a message to retry
+     */
+    beforeConfirm?: ((value: string | boolean | undefined) => string | boolean | void | Promise<string | boolean | void>) | undefined;
+    /**
+     * - Action label while waiting
+     */
+    busyText?: string | undefined;
+    /**
+     * - Safe fallback when a callback throws or returns false
+     */
+    errorText?: string | undefined;
+    /**
+     * - Width preset
+     */
+    size?: "small" | "xl" | "medium" | "large" | undefined;
     animation?: boolean | undefined;
     backdrop?: boolean | undefined;
     /**

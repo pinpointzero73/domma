@@ -1,0 +1,24 @@
+<div class="forms-lab">
+    <div class="fl-options">
+        <label>Dialog<select name="mode" class="form-select">
+            <option value="prompt">Rename a project</option>
+            <option value="confirm">Remove a project</option>
+            <option value="alert">Show a notice</option>
+        </select></label>
+        <label>Width<select name="size" class="form-select">
+            <option value="small">Small</option><option value="medium">Medium</option>
+            <option value="large">Large</option><option value="xl">Extra large</option>
+        </select></label>
+        <label><input name="fail" type="checkbox"> Fail first save</label>
+        <label><input name="close" type="checkbox"> Click outside to close</label>
+        <label><input name="backdrop" type="checkbox" checked> Dim the page</label>
+        <label><input name="motion" type="checkbox" checked> Animate</label>
+    </div>
+    <p class="dialog-help"></p>
+    <button class="btn btn-primary dialog-open" type="button">Open dialog</button>
+    <div class="fl-result" role="status"></div>
+    <details><summary>Generated JavaScript</summary>
+        <button type="button" class="btn btn-outline btn-sm dialog-copy">Copy code</button>
+        <pre><code></code></pre>
+    </details>
+</div>

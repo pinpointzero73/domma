@@ -11871,3 +11871,18 @@ a.avatar-more-person:hover .avatar-more-name {
 .dm-repeater .dm-repeat-row input { min-width: 0; flex: 1; }
 .domma-radio-group.dm-rating { grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); }
 .dm-rating .domma-radio-option { padding-inline: .35rem; justify-content: center; }
+
+.dm-dialog-overlay.dm-dialog-clear { background: transparent; }
+.dm-dialog-overlay .dm-dialog-content {
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+}
+.dm-dialog-overlay .dm-dialog-body { min-height: 4rem; overflow: auto; }
+.dm-dialog-overlay .dm-dialog-footer { flex-wrap: wrap; }
+.dm-dialog-overlay .dm-dialog-footer .btn { max-width: 100%; white-space: normal; }
+.dm-dialog-overlay .form-label + .dm-dialog-input { margin-top: .25rem; }
+.dm-dialog-error { margin-top: .6rem; color: var(--dm-danger); }
+.dm-dialog[aria-busy=true] .dm-dialog-footer { cursor: progress; }

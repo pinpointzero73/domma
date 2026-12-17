@@ -8,16 +8,15 @@ sortOrder: 50
 
 [hero title="Dialog" tagline="Promise-based modal interactions for alerts, confirmations, and user input collection" align="center"][/hero]
 
-## Overview
+## Dialog builder
 
-Dialogs are promise-based modal interactions that replace browser's native `alert()`, `confirm()`, and `prompt()` with styled, customisable alternatives. Perfect for user confirmations, alerts, and input collection.
+Choose a prompt, confirmation or notice. To test a retry, enable **Fail first save**. Open **Generated JavaScript** to copy the settings.
 
-### Key Features
+[showcase-demo id="showcase/elements/dialog/builder" title="Build a dialog" /]
 
-- **Promise-Based API** - Modern async/await support
-- **Three Types** - Alert, confirm, and prompt dialogs
-- **Customisable** - Custom titles, button text, input types
-- **Keyboard Support** - Enter to confirm, Escape to cancel
+## Choosing a dialog
+
+Use `E.alert` to acknowledge a message, `E.confirm` for a yes or no decision, and `E.prompt` to collect a single value. All three return promises. The same methods are available through `Domma.elements` and `E.dialog`.
 
 ### Basic Usage
 
@@ -45,43 +44,34 @@ $('#btn').on('click', async () => {
 });
 ```
 
-## Tutorial
+## Protect a destructive action
 
-Build a delete confirmation flow using dialogs.
+Require the exact phrase before enabling the action. The user must activate Delete deliberately. Cancelling returns `false`.
 
-[showcase-demo id="showcase/elements/dialog/tutorial" title="Tutorial" /]
+[showcase-demo id="showcase/elements/dialog/tutorial" title="Typed confirmation" /]
 
+```javascript
+const confirmed = await E.confirm('Remove the sample item?', {
+    title: 'Delete item',
+    confirmPhrase: 'DELETE',
+    danger: true,
+    confirmText: 'Delete'
+});
 ```
-$('#delete-btn').on('click', async () => {
-    // Step 1: Confirm deletion
-    const confirmed = await Domma.elements.confirm(
-        'Are you sure you want to delete this item?',
-        {
-            title: 'Confirm Deletion',
-            confirmText: 'Delete',
-            cancelText: 'Cancel'
-        }
-    );
 
-    if (!confirmed) return;
+## Validate and save
 
-    // Step 2: Prompt for confirmation text
-    const input = await Domma.elements.prompt(
-        'Type "DELETE" to confirm:',
-        {
-            title: 'Final Confirmation',
-            inputPlaceholder: 'Type DELETE'
-        }
-    );
+Return a message from `validate` to keep a prompt open. A successful check runs `beforeConfirm`. While either promise is pending, the dialog disables the action buttons and ignores dismissal. Give network operations a timeout. Returning false or throwing shows the configured error text. Returning true or nothing accepts the answer.
 
-    if (input === 'DELETE') {
-        await Domma.elements.alert('Item deleted successfully!', {
-            title: 'Success'
-        });
-    } else {
-        await Domma.elements.alert('Deletion cancelled - text did not match.', {
-            title: 'Cancelled'
-        });
+```javascript
+const name = await E.prompt('Choose a project name.', {
+    inputLabel: 'Project name',
+    inputRequired: true,
+    validate: value => value.trim().length >= 3 || 'Use at least three characters.',
+    busyText: 'Saving…',
+    errorText: 'Could not save. Try again.',
+    beforeConfirm: async value => {
+        await saveProjectName(value.trim());
     }
 });
 ```
@@ -108,24 +98,9 @@ $('#delete-btn').on('click', async () => {
 
 [showcase-demo id="showcase/elements/dialog/custom-button-text" title="Custom Button Text" /]
 
-## Best Practices
+## Keyboard and focus
 
-### Accessibility
-
-- **Keyboard Support** - Always enabled: Enter confirms, Escape cancels
-- **Focus Management** - Auto-focuses confirm button or input field
-- **Clear Actions** - Use descriptive button text ("Delete" not "OK")
-
-### UX Guidelines
-
-- **Confirm Destructive Actions** - Always confirm deletes, permanent changes
-- **Provide Context** - Use custom titles to clarify the action
-- **Handle Cancellation** - Check promise result and handle appropriately
-
-### Performance
-
-- **Await Properly** - Always use `await` or `.then()` to handle results
-- **Error Handling** - Wrap in try/catch for production environments
+Tab cycles through the open dialog. Escape cancels by default. Enter on a focused button activates it. A dangerous confirmation starts on Cancel, and a phrase confirmation starts in its input. When two dialogs overlap, only the top dialog handles the keys. Focus returns to the opener when the dialog closes.
 
 ## API Reference
 
@@ -138,12 +113,25 @@ $('#delete-btn').on('click', async () => {
 [table striped="true"]
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `title` | String | `null` | Dialog title |
+| `title` | String | `''` | Dialog title |
 | `confirmText` | String | `'OK'` | Confirm button text |
 | `cancelText` | String | `'Cancel'` | Cancel button text |
 | `inputPlaceholder` | String | `''` | Prompt input placeholder |
 | `inputValue` | String | `''` | Prompt input default value |
 | `inputType` | String | `'text'` | Input type (text, email, etc.) |
+| `inputLabel` | String | Empty | Visible prompt label |
+| `inputRequired` | Boolean | False | Check for a non-blank value and a valid input type |
+| `validate` | Function | None | Check the prompt value before accepting |
+| `beforeConfirm` | Function | None | Receive the value, true for a confirmation or undefined for a notice |
+| `busyText` | String | Working… | Label while awaiting a callback |
+| `errorText` | String | Please try again. | Fallback message after a failed callback |
+| `confirmPhrase` | String | Empty | Exact text required for confirmation |
+| `danger` | Boolean | False | Use the danger button and guard against accidental Enter |
+| `size` | String | small | small, medium, large or xl |
+| `backdrop` | Boolean | True | Dim the page behind the dialog |
+| `backdropClose` | Boolean | False | Allow a click outside to cancel |
+| `trapFocus` | Boolean | True | Keep Tab inside |
+| `returnFocus` | Boolean | True | Restore previous focus |
 | `animation` | Boolean | `true` | Enable animations |
 | `keyboard` | Boolean | `true` | Enable keyboard shortcuts |
 [/table]
@@ -159,7 +147,7 @@ $.setup({
             click: async (e, $el) => {
                 const confirmed = await Domma.elements.confirm(
                     'Delete this item?',
-                    { confirmText: 'Delete', cancelText: 'Cancel' }
+                    { danger: true, confirmText: 'Delete', cancelText: 'Cancel' }
                 );
                 if (confirmed) {
                     // Perform deletion

@@ -2136,6 +2136,44 @@
         "kind": "string",
         "doc": "Prompt: input type"
       },
+      "inputLabel": {
+        "kind": "string",
+        "doc": "Visible prompt label"
+      },
+      "inputRequired": {
+        "kind": "boolean",
+        "doc": "Prompt: reject empty and invalid native input"
+      },
+      "confirmPhrase": {
+        "kind": "string",
+        "doc": "Confirm: type this exact text to enable the action"
+      },
+      "validate": {
+        "kind": "function",
+        "doc": "Prompt: return a message or false to stay open"
+      },
+      "beforeConfirm": {
+        "kind": "function",
+        "doc": "Check or save before resolving. Return false or a message to retry"
+      },
+      "busyText": {
+        "kind": "string",
+        "doc": "Action label while waiting"
+      },
+      "errorText": {
+        "kind": "string",
+        "doc": "Safe fallback when a callback throws or returns false"
+      },
+      "size": {
+        "kind": "enum",
+        "values": [
+          "xl",
+          "small",
+          "medium",
+          "large"
+        ],
+        "doc": "Width preset"
+      },
       "animation": {
         "kind": "boolean"
       },

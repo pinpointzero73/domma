@@ -6,7 +6,7 @@ export function mount(root) {
         const confirmed = await E.confirm(
             'This action cannot be undone. Are you absolutely sure?',
             {
-                title: 'Delete Account',
+                title: 'Delete Account', danger:true,
                 confirmText: 'Yes, Delete My Account',
                 cancelText: 'Cancel'
             }

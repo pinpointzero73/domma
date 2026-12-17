@@ -313,3 +313,98 @@ describe('Dialog - keys', () => {
         });
     });
 });
+
+describe('Dialog validation and pending actions', () => {
+    const find = css => document.querySelector(css);
+    const ok = () => find('button.dm-dialog-confirm');
+    const input = () => find('.dm-dialog-input');
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.replaceChildren();
+    });
+
+    it('labels the prompt and reports validation without losing the answer', async () => {
+        const save = vi.fn();
+        const result = E.prompt('Name?', {title:'Profile', inputLabel:'Display name', inputRequired:true,
+            animation:false, validate: async value => value.length < 3 ? 'Three letters please' : true, beforeConfirm:save});
+        const dialog = find('[role=dialog]');
+        expect(document.getElementById(dialog.getAttribute('aria-labelledby')).textContent).toBe('Profile');
+        expect(document.getElementById(dialog.getAttribute('aria-describedby')).textContent).toBe('Name?');
+        expect(input().labels[0].textContent).toBe('Display name');
+        ok().click();
+        expect(input().getAttribute('aria-invalid')).toBe('true');
+        input().value = 'Jo';
+        ok().click();
+        await flush();
+        expect(save).not.toHaveBeenCalled();
+        expect(find('[role=alert]').textContent).toBe('Three letters please');
+        expect(input().value).toBe('Jo');
+        input().value = 'Joe';
+        input().dispatchEvent(new Event('input'));
+        expect(find('[role=alert]').hidden).toBe(true);
+        ok().click();
+        expect(await result).toBe('Joe');
+        expect(save).toHaveBeenCalledOnce();
+    });
+
+    it('accepts the exact phrase and ignores Enter until the destructive button is chosen', async () => {
+        const result = E.confirm('Remove?', {confirmPhrase:'DELETE',danger:true,animation:false});
+        await flush(60);
+        for (const value of ['delete','DELETE']) {
+            input().value = value;
+            input().dispatchEvent(new Event('input'));
+            expect(ok().disabled).toBe(value !== 'DELETE');
+        }
+        key(input(),'Enter');
+        expect(ok()).not.toBeNull();
+        ok().click();
+        expect(await result).toBe(true);
+    });
+
+    it('waits once, blocks escape and backdrop, and recovers after failure', async () => {
+        let reject;
+        const save = vi.fn().mockImplementationOnce(() => new Promise((_,no) => { reject=no; })).mockResolvedValue(true);
+        const result = E.confirm('Save?', {backdropClose:true, animation:false, beforeConfirm:save, busyText:'Saving', errorText:'Retry'});
+        await flush(60);
+        ok().click();
+        ok().click();
+        key(document.body,'Escape');
+        find('.dm-dialog-overlay').click();
+        expect(ok().textContent).toBe('Saving');
+        expect(save).toHaveBeenCalledOnce();
+        reject(new Error('private details'));
+        await flush();
+        expect(find('[role=alert]').textContent).toBe('Retry');
+        expect(ok().disabled).toBe(false);
+        ok().click();
+        expect(await result).toBe(true);
+        expect(save).toHaveBeenCalledTimes(2);
+    });
+
+    it('honours transparent backdrops, handles composed text and restores focus without a trap', async () => {
+        const opener = document.createElement('button');
+        document.body.append(opener);
+        opener.focus();
+        const result = E.prompt('Edit', {trapFocus:false,backdrop:false,animation:false,size:'medium'});
+        await flush(60);
+        key(input(),'Enter',{isComposing:true});
+        expect(find('.dm-dialog-clear .dm-dialog-medium')).not.toBeNull();
+        find('.dm-dialog-cancel').click();
+        expect(await result).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('keeps focus in the newest dialog and does not interpret attributes as markup', async () => {
+        const older = E.confirm('One', {animation:false});
+        const latest = E.prompt('Two', {animation:false,inputType:'text" data-surprise="yes',confirmText:'<script>bad()</script>OK'});
+        await flush(60);
+        expect(input().hasAttribute('data-surprise')).toBe(false);
+        expect(find('script')).toBeNull();
+        expect(document.activeElement).toBe(input());
+        key(input(),'Escape');
+        expect(await latest).toBeNull();
+        ok().click();
+        expect(await older).toBe(true);
+    });
+});

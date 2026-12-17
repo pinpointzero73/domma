@@ -6,7 +6,7 @@ export function mount(root) {
         const result = await E.prompt('Enter your email:', {
             title: 'Email Address',
             inputPlaceholder: 'you@example.com',
-            inputType: 'email'
+            inputType: 'email', inputLabel:'Email', inputRequired:true
         });
       $(root).find('#prompt-email-result').text(result || '(cancelled)');
     });
