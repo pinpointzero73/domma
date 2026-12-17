@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.8.0",
+      "title": "Forms, Card Dropdowns and conditional fields",
+      "description": "Build a profile form, select several contract types from a Card Dropdown and try the job alert example. Choosing a hybrid role reveals the office city. The registration wizard checks matching passwords as you finish.",
+      "date": "2026-12-17"
+    },
+    {
       "year": "v1.7.0",
       "title": "Tables, saved views and spreadsheet exports",
       "description": "Build a job board in the Tables showcase. Try multi-select filters and saved views, edit a quantity and undo it, then choose which rows to include in a real XLSX workbook.",
@@ -721,5 +727,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.7.0"
+  "latestVersion": "v1.8.0"
 }

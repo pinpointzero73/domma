@@ -1,3 +1,9 @@
+### v1.8.0 - Forms, Card Dropdowns and conditional fields (2026-12-17)
+
+* Try the [Forms builder](https://dommajs.org/showcase/forms) and copy a working blueprint. Use Navbar Card Dropdowns for single or multiple choices, with icons, descriptions and keyboard controls.
+* Add floating labels, digit masks, password feedback and conditional fields. Optional error summaries take people straight to the field that needs attention.
+* Fix lost zero and false values, multiple selections, reset on required fields, validation across forms and wizard navigation. Native select styling stays the default.
+
 ### v1.7.0 - Tables, saved views and spreadsheet exports (2026-12-17)
 
 * Try the [Tables builder](https://dommajs.org/showcase/tables) and copy a working job board. Explore contacts, orders, spreadsheet editing, grouped finance totals and 10,000 virtual rows.
