@@ -204,6 +204,22 @@
   ],
   "types": {
     "AccordionOptions": {
+      "controls": {
+        "kind": "boolean",
+        "doc": "Show expand and collapse buttons"
+      },
+      "storageKey": {
+        "kind": "string",
+        "doc": "Remember open sections under a local storage key"
+      },
+      "load": {
+        "kind": "function",
+        "doc": "Load each section once on first opening"
+      },
+      "onLoadError": {
+        "kind": "function",
+        "doc": "Handle a failed section load"
+      },
       "allowMultiple": {
         "kind": "boolean",
         "doc": "Allow several panels open at once"
