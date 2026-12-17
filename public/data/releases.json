@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.10.0",
+      "title": "Modals and Slideovers",
+      "description": "Try the [Modal builder](/showcase/elements/modal) and [Slideover builder](/showcase/elements/slideover). Resize a panel, protect unsaved changes and retry a failed save without losing your edits. Open a modal over a slideover and press Escape to return to the panel underneath.",
+      "date": "2026-12-17"
+    },
+    {
       "year": "v1.9.0",
       "title": "Dialogs, ratings and repeatable text",
       "description": "Add a rating or let visitors add and remove answers in the same form. Try the [feedback example](/showcase/forms).\n\nTry the [Dialog builder](/showcase/elements/dialog) to test a failed save, validate a prompt or require a phrase before deletion.",
@@ -733,5 +739,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.9.0"
+  "latestVersion": "v1.10.0"
 }

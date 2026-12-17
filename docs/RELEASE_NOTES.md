@@ -1,3 +1,10 @@
+### v1.10.0 - Modals and Slideovers (2026-12-17)
+
+- Coordinate Escape, focus and stacking across modals and slideovers. Restore page scrolling when the last slideover closes.
+- Add optional async close guards, guarded actions, busy indicators and inline retry messages. Existing button callbacks and schema save defaults stay in place.
+- Add opt-in modal resizing by pointer or keyboard with optional width storage. Improve slideover layout on small screens and isolate simultaneous schema forms.
+- Include updated types and two interactive showcase builders.
+
 ### v1.9.0 - Dialogs, ratings and repeatable text (2026-12-17)
 
 - Forms and wizards now support a five-point rating and repeatable text fields. Existing field types keep their value contracts.
