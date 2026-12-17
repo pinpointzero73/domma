@@ -857,7 +857,7 @@
    ACCORDION
    ============================================ */
 .accordion {
-    border: 1px solid var(--dm-border);
+    border: 1px solid var(--dm-accordion-border, var(--dm-border));
     border-radius: var(--dm-radius-lg);
     overflow: hidden;
 }
@@ -881,15 +881,40 @@
     transition: background-color var(--dm-transition-fast);
 }
 
+:where(button).accordion-header {
+    width: 100%;
+    box-sizing: border-box;
+    border: 0;
+    color: inherit;
+    font-family: inherit;
+    font-size: inherit;
+    text-align: start;
+}
+.accordion-header:focus-visible, .accordion-header > .accordion-button:focus-visible {
+    outline: 2px solid var(--dm-border-focus, var(--dm-primary));
+    outline-offset: -3px;
+}
+.accordion-header:is(:disabled, [aria-disabled="true"], .disabled) { opacity: .6; cursor: not-allowed; }
+.dm-accordion-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--dm-border);
+}
+@media (prefers-reduced-motion: reduce) {
+    .accordion .accordion-icon { transition: none; }
+}
+
 .accordion-header:hover {
-    background-color: var(--dm-hover-bg);
+    background-color: var(--dm-accordion-header-hover, var(--dm-hover-bg));
 }
 
 .accordion-icon {
     transition: transform var(--dm-transition-normal);
 }
 
-.accordion-item.active .accordion-icon,
+.accordion-item.active > .accordion-header .accordion-icon,
 .accordion-header[aria-expanded="true"] .accordion-icon {
     transform: rotate(180deg);
 }

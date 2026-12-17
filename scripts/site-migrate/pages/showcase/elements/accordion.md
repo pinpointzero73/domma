@@ -8,6 +8,36 @@ sortOrder: 50
 
 [hero title="Accordion" tagline="Organize content into collapsible sections, perfect for FAQs, product details, and navigation menus" align="center"][/hero]
 
+## Accordion builder
+
+Open Access to explore a nested accordion. Choose a slow transition and click a heading again before it finishes. To test saved sections, enable persistence, change the open sections and rebuild the example. The builder includes copyable JavaScript.
+
+[showcase-demo id="showcase/elements/accordion/builder" title="Accordion builder" /]
+
+### Keyboard and nested sections
+
+Use Up and Down to move between available headings, Home and End to jump to either end, and Enter or Space to toggle. Each nested accordion has its own keyboard navigation. Initialise the inner and outer containers separately. Domma uses the existing button inside a CMS heading so it has a single keyboard stop.
+
+### Remember open sections and load content on demand
+
+```js
+const details = E.accordion('#details', {
+    allowMultiple: true,
+    controls: true,
+    storageKey: 'project:42:sections',
+    load: async ({index, signal}) => {
+        if (index !== 2) return;
+        const response = await fetch('/projects/42/activity.txt', {signal});
+        if (!response.ok) throw Error('Activity unavailable');
+        return response.text();
+    }
+});
+```
+
+Persistence is optional. Give each accordion its own `storageKey`. For lists that can change order, set a unique `data-accordion-key` on each header. Domma otherwise uses the item's CMS `data-entry-id` or its position. An empty saved list means all sections should start closed.
+
+The loader runs the first time a section opens, including an initially open section. Return text, a DOM node or nothing to keep existing content. Domma preserves the CMS `.accordion-content` wrapper. A failed request offers Retry. Opening a successfully loaded section again reuses its content. Call `reload(index)` to refresh it. Pass `signal` to fetch so a reload or teardown can cancel pending work.
+
 ## Overview
 
 Accordions organize content into collapsible sections, perfect for FAQs, product details, and navigation menus.
@@ -107,10 +137,16 @@ Domma.elements.accordion('#my-accordion', {
 [table striped="true"]
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `multiExpand` | Boolean | `false` | Allow multiple panels open |
+| `allowMultiple` | Boolean | `false` | Keep other panels open when toggling a section |
+| `multiExpand` | Boolean | `null` | Existing alias, takes precedence when set |
+| `controls` | Boolean | `false` | Add Expand all and Collapse all buttons |
+| `storageKey` | String | unset | Remember open sections in local storage |
+| `load` | Function | unset | Receives one object containing index, header, content and signal |
+| `onLoadError` | Function | unset | Receives the error and section index |
+| `animationDuration` | Number | `300` | Transition time in milliseconds. Reduced motion skips the transition |
 | `animation` | Boolean | `true` | Enable animations |
 | `activeIndex` | Number/Array | `null` | Initially open panel(s) |
-| `onChange` | Function | `null` | Panel change callback |
+| `onChange` | Function | `null` | Receives `{index, isOpen, header, content}` on toggle |
 [/table]
 
 ### Methods
@@ -123,7 +159,13 @@ Domma.elements.accordion('#my-accordion', {
 | `toggle(index)` | Toggle panel |
 | `openAll()` | Open all panels |
 | `closeAll()` | Close all panels |
+| `isOpen(index)` | Check one section |
+| `getOpen()` | Return a fresh array of open indexes in document order |
+| `reload(index)` | Reload an open panel or defer until it opens |
+| `destroy()` | Cancel timers and pending requests, remove generated controls and restore the original state |
 [/table]
+
+Calling `toggle(index)` follows the single or multiple expansion setting and emits one change event. As before, `open(index)` leaves other sections alone. The bulk controls call `openAll()` and `closeAll()` even in single mode. Direct open, close and bulk methods do not emit `onChange`.
 
 ## Declarative Configuration
 
@@ -179,7 +221,8 @@ $.setup({
         component: 'accordion',
         options: {
             activeIndex: 0,
-            onChange: (index) => {
+            onChange: ({index, isOpen}) => {
+                if (!isOpen) return;
                 // Track which section users view
                 analytics.track('Product Section Viewed', {
                     section: ['specs', 'reviews', 'shipping'][index]
@@ -247,7 +290,7 @@ Override these CSS variables to customise Accordion appearance and match your de
 | `--dm-accordion-border` | `var(--dm-border)` | Accordion border colour |
 | `--dm-accordion-header-hover` | `var(--dm-hover-bg)` | Header hover background |
 | `--dm-radius-lg` | `0.5rem` | Accordion corner radius |
-| `--dm-primary` | `var(--dm-blue-600)` | Active item indicator colour |
+| `--dm-border-focus` | `var(--dm-primary)` | Keyboard focus outline |
 [/table]
 
 ### Example Override

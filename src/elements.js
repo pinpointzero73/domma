@@ -472,6 +472,10 @@ class Tabs extends Component {
  */
 /**
  * @typedef {object} AccordionOptions
+ * @property {boolean} [controls=false] - Show expand and collapse buttons
+ * @property {string} [storageKey] - Remember open sections under a local storage key
+ * @property {(request: {index:number, header:HTMLElement, content:HTMLElement, signal:AbortSignal}) => string|Node|void|Promise<string|Node|void>} [load] - Load each section once on first opening
+ * @property {(error: unknown, index: number) => void} [onLoadError] - Handle a failed section load
  * @property {boolean} [allowMultiple=false] - Allow several panels open at once
  * @property {boolean|null} [multiExpand=null] - Alias of allowMultiple (wins when set)
  * @property {number|number[]|null} [activeIndex=null] - Initially open panel index(es); null keeps the markup's active class
@@ -517,190 +521,305 @@ class Accordion extends Component {
     }
 
     _init() {
+        const opts = this.options;
+        this._headers = [];
+        this._contents = [];
+        this._triggers = [];
+        this._original = [];
+        this._timers = new Map();
+        this._requests = new Map();
+        this._loaded = new WeakSet();
         if (!this.element) return;
 
-        const opts = this.options;
-        this._headers = this.element.querySelectorAll(opts.headerSelector);
-        // Outermost panels only: `.accordion-body > .accordion-content` (the
-        // markup Domma CMS renders) matches the selector twice per item, and
-        // counting both paired every header after the first with the wrong
-        // panel - an open item showed an empty, zero-height inner panel.
-        const panels = [...this.element.querySelectorAll(opts.contentSelector)];
-        this._contents = panels.filter(el => !panels.some(other => other !== el && other.contains(el)));
-
-        // Setup initial state based on activeIndex or existing active class
-        this._contents.forEach((content, index) => {
-            const header = this._headers[index];
-            if (header) {
-                if (!header.hasAttribute('role') && header.tagName !== 'BUTTON') {
-                    header.setAttribute('role', 'button');
-                }
-                if (!header.hasAttribute('tabindex')) {
-                    header.setAttribute('tabindex', '0');
-                }
-                if (!header.id) header.id = 'dm-accordion-hdr-' + Math.random().toString(36).substring(2, 9);
-                if (!content.id) content.id = 'dm-accordion-body-' + Math.random().toString(36).substring(2, 9);
-                if (!header.hasAttribute('aria-controls')) header.setAttribute('aria-controls', content.id);
-                if (!content.hasAttribute('aria-labelledby')) content.setAttribute('aria-labelledby', header.id);
-                if (!content.hasAttribute('role')) content.setAttribute('role', 'region');
+        // Pair only outer headers and panels. A CMS body contains a second
+        // .accordion-content match and may also contain a complete accordion.
+        const outer = selector => [...this.element.querySelectorAll(selector)].filter(node => {
+            for (let p = node.parentElement; p && p !== this.element; p = p.parentElement) {
+                if (p.matches(opts.contentSelector)) return false;
             }
-
-            content.style.overflow = 'hidden';
-            content.style.transition = opts.animation
-                ? `height ${opts.animationDuration}ms ease`
-                : 'none';
-
-            // Check if should be active: via activeIndex option or existing class
-            const parent = header?.parentElement;
-            let shouldBeActive = parent?.classList.contains(opts.activeClass);
-
-            // activeIndex can be number or array
-            if (opts.activeIndex !== null) {
-                if (Array.isArray(opts.activeIndex)) {
-                    shouldBeActive = opts.activeIndex.includes(index);
-                } else {
-                    shouldBeActive = opts.activeIndex === index;
-                }
-                // Update class to match
-                if (shouldBeActive) {
-                    parent?.classList.add(opts.activeClass);
-                } else {
-                    parent?.classList.remove(opts.activeClass);
-                }
-            }
-
-            if (header) {
-                header.setAttribute('aria-expanded', shouldBeActive ? 'true' : 'false');
-            }
-            content.setAttribute('aria-hidden', shouldBeActive ? 'false' : 'true');
-
-            if (shouldBeActive) {
-                // Active items need explicit height for overflow:hidden to work
-                content.style.height = 'auto';
-            } else {
-                content.style.height = '0';
-            }
+            return true;
         });
-
-        // Bind click & keyboard handlers
+        this._headers = outer(opts.headerSelector);
+        this._contents = outer(opts.contentSelector);
+        const saved = this._readState();
+        const initial = opts.activeIndex;
         this._headers.forEach((header, index) => {
-            this._addEventListener(header, 'click', () => {
+            const content = this._contents[index];
+            if (!content) return;
+            const parent = header.parentElement;
+            const trigger = header.querySelector('button.accordion-button') || header;
+            this._triggers[index] = trigger;
+            const active = parent.classList.contains(opts.activeClass);
+            this._original.push(() => parent.classList.toggle(opts.activeClass, active));
+            this._remember(header, ['role','tabindex','id','aria-controls','aria-expanded']);
+            if (trigger !== header) this._remember(trigger, ['aria-controls','aria-expanded']);
+            this._remember(content, ['id','aria-labelledby','role','aria-hidden','inert','hidden']);
+            const {height, overflow, transition} = content.style;
+            this._original.push(() => Object.assign(content.style, {height, overflow, transition}));
+
+            if (trigger === header) {
+                if (!header.hasAttribute('role') && header.tagName !== 'BUTTON') header.setAttribute('role','button');
+                if (!header.hasAttribute('tabindex')) header.tabIndex = 0;
+            }
+            if (!header.id) header.id = 'dm-accordion-hdr-' + Math.random().toString(36).substring(2, 9);
+            if (!content.id) content.id = 'dm-accordion-body-' + Math.random().toString(36).substring(2, 9);
+            if (!header.hasAttribute('aria-controls')) header.setAttribute('aria-controls', content.id);
+            if (!trigger.hasAttribute('aria-controls')) trigger.setAttribute('aria-controls', content.id);
+            if (!content.hasAttribute('aria-labelledby')) content.setAttribute('aria-labelledby', header.id);
+            if (!content.hasAttribute('role')) content.setAttribute('role','region');
+            content.style.overflow = 'hidden';
+            const open = saved ? saved.has(this._key(index)) :
+                initial === null ? active : Array.isArray(initial) ? initial.includes(index) : initial === index;
+            this._set(index, open, true);
+
+            this._addEventListener(header, 'click', event => {
+                if (this._disabled(index) || this._independent(event.target, trigger)) return;
                 this.toggle(index);
             });
-            this._addEventListener(header, 'keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    this.toggle(index);
-                }
-            });
+            this._addEventListener(header, 'keydown', event => this._navigate(event, index));
+        });
+        if (opts.controls) this._addControls();
+    }
+
+    _remember(node, names) {
+        const attrs = names.map(name => [name, node.getAttribute(name)]);
+        this._original.push(() => {
+            for (const [name, value] of attrs) {
+                if (value === null) node.removeAttribute(name);
+                else node.setAttribute(name, value);
+            }
         });
     }
 
-    /**
-     * Open or close a panel; closes the others unless allowMultiple.
+    _independent(target, trigger) {
+        const action = target.closest('a,button,input,select,textarea,[contenteditable=true]');
+        return action && action !== trigger && !action.contains(trigger);
+    }
+
+    _disabled(index) {
+        return [this._headers[index], this._triggers[index]].some(node =>
+            !node || node.matches(':disabled,[disabled],[aria-disabled="true"],[hidden],.disabled'));
+    }
+
+    _navigate(event, index) {
+        if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+            this._independent(event.target, this._triggers[index])) return;
+        const key = event.key;
+        if (key === 'Enter' || key === ' ') {
+            event.preventDefault();
+            if (!event.repeat && !this._disabled(index)) this.toggle(index);
+            return;
+        }
+        if (!['ArrowDown','ArrowUp','Home','End'].includes(key)) return;
+        event.preventDefault();
+        const length = this._headers.length;
+        const step = key === 'ArrowUp' || key === 'End' ? -1 : 1;
+        const start = key === 'Home' ? -1 : key === 'End' ? 0 : index;
+        for (let n = 1; n <= length; n++) {
+            const target = (start + step * n + length) % length;
+            if (!this._disabled(target)) {
+                this._triggers[target].focus();
+                break;
+            }
+        }
+    }
+
+    _addControls() {
+        const bar = this._controls = document.createElement('div');
+        bar.className = 'dm-accordion-controls';
+        for (const [label, method] of [['Expand all','openAll'], ['Collapse all','closeAll']]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-sm btn-outline';
+            button.textContent = label;
+            this._addEventListener(button, 'click', () => this[method]());
+            bar.append(button);
+        }
+        this.element.prepend(bar);
+    }
+
+    _key(index) {
+        const header = this._headers[index];
+        return header.dataset.accordionKey || header.parentElement.dataset.entryId || String(index);
+    }
+
+    _readState() {
+        if (!this.options.storageKey) return null;
+        try {
+            const keys = JSON.parse(localStorage.getItem(this.options.storageKey));
+            if (Array.isArray(keys) && (!keys.length || this._headers.some((_, i) => keys.includes(this._key(i))))) {
+                return new Set(keys);
+            }
+        } catch { /* Storage is optional. */ }
+        return null;
+    }
+
+    _save() {
+        if (!this.options.storageKey || this._destroyed) return;
+        try {
+            localStorage.setItem(this.options.storageKey, JSON.stringify(this.getOpen().map(i => this._key(i))));
+        } catch { /* Quota limits do not block opening a section. */ }
+    }
+
+    /** @returns {number[]} Open panel indexes in document order. */
+    getOpen() {
+        return this._headers.map((_, i) => i).filter(i => this.isOpen(i));
+    }
+
+    /** @param {number} index */
+    isOpen(index) {
+        return this._headers[index]?.getAttribute('aria-expanded') === 'true';
+    }
+
+    /** Toggle one panel and emit the existing change event.
      * @param {number} index
      * @returns {this}
      */
     toggle(index) {
-        const opts = this.options;
-        const header = this._headers[index];
-        const content = this._contents[index];
-        const parent = header?.parentElement;
-        const isActive = parent?.classList.contains(opts.activeClass);
-
-        if (!opts.allowMultiple) {
-            // Close all others
-            this._headers.forEach((h, i) => {
-                if (i !== index) {
-                    this._close(i);
-                }
+        if (this._destroyed || !this._triggers[index]) return this;
+        const isOpen = !this.isOpen(index);
+        if (!this.options.allowMultiple) {
+            this._headers.forEach((_, i) => {
+                if (i !== Number(index) && this.isOpen(i)) this._set(i, false);
             });
         }
-
-        if (isActive) {
-            this._close(index);
-        } else {
-            this._open(index);
-        }
-
-        this._fire('change', {index, isOpen: !isActive, header, content});
-
+        this._set(index, isOpen);
+        this._save();
+        this._fire('change', {index, isOpen, header:this._headers[index], content:this._contents[index]});
         return this;
     }
 
-    _open(index) {
-        const opts = this.options;
+    _set(index, open, initial = false) {
+        const trigger = this._triggers[index];
+        if (!trigger || this._destroyed || (!initial && this.isOpen(index) === open)) return;
         const header = this._headers[index];
         const content = this._contents[index];
-        const parent = header?.parentElement;
-
-        if (header) header.setAttribute('aria-expanded', 'true');
-        if (content) content.setAttribute('aria-hidden', 'false');
-        parent?.classList.add(opts.activeClass);
-        content.style.height = content.scrollHeight + 'px';
-
-        // Remove height after animation for responsive content
-        setTimeout(() => {
-            content.style.height = 'auto';
-        }, opts.animationDuration);
-    }
-
-    _close(index) {
         const opts = this.options;
-        const header = this._headers[index];
-        const content = this._contents[index];
-        const parent = header?.parentElement;
-
-        if (header) header.setAttribute('aria-expanded', 'false');
-        if (content) content.setAttribute('aria-hidden', 'true');
-        parent?.classList.remove(opts.activeClass);
-
-        // Set current height first for animation
-        content.style.height = content.scrollHeight + 'px';
-        content.offsetHeight; // Force reflow
-        content.style.height = '0';
+        const duration = !initial && opts.animation && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ? Math.max(0, Number(opts.animationDuration)) : 0;
+        clearTimeout(this._timers.get(content));
+        this._timers.delete(content);
+        // Freeze an in-progress transition at its rendered height before reversing.
+        const from = duration && !content.hidden ? getComputedStyle(content).height : '0px';
+        if (!open && !initial && content.contains(document.activeElement)) trigger.focus({preventScroll:true});
+        header.parentElement.classList.toggle(opts.activeClass, open);
+        header.setAttribute('aria-expanded', String(open));
+        trigger.setAttribute('aria-expanded', String(open));
+        content.setAttribute('aria-hidden', String(!open));
+        content.toggleAttribute('inert', !open);
+        content.hidden = false;
+        content.style.transition = 'none';
+        content.style.height = from;
+        if (open) this._load(index);
+        if (this._destroyed || this.isOpen(index) !== open) return;
+        const finish = () => {
+            this._timers.delete(content);
+            content.style.height = open ? 'auto' : '0px';
+            content.hidden = !open;
+        };
+        if (!duration) return finish();
+        content.offsetHeight;
+        content.style.transition = 'height ' + duration + 'ms ease';
+        content.style.height = open ? content.scrollHeight + 'px' : '0px';
+        this._timers.set(content, setTimeout(finish, duration));
     }
 
-    /**
-     * Open a panel by index.
-     * @param {number} index
-     * @returns {this}
-     */
+    /** @param {number} index */
     open(index) {
-        if (index >= 0 && index < this._headers.length) {
-            this._open(index);
-        }
+        this._set(index, true);
+        this._save();
         return this;
     }
 
-    /**
-     * Close a panel by index.
-     * @param {number} index
-     * @returns {this}
-     */
+    /** @param {number} index */
     close(index) {
-        if (index >= 0 && index < this._headers.length) {
-            this._close(index);
-        }
+        this._set(index, false);
+        this._save();
         return this;
     }
 
-    /**
-     * Open every panel.
-     * @returns {this}
-     */
+    /** Open every panel, including in single-expand mode. */
     openAll() {
-        this._headers.forEach((_, i) => this._open(i));
+        this._headers.forEach((_, i) => this._set(i, true));
+        this._save();
         return this;
     }
 
-    /**
-     * Close every panel.
-     * @returns {this}
-     */
+    /** Close every panel. */
     closeAll() {
-        this._headers.forEach((_, i) => this._close(i));
+        this._headers.forEach((_, i) => this._set(i, false));
+        this._save();
         return this;
+    }
+
+    async _load(index) {
+        const load = this.options.load;
+        const content = this._contents[index];
+        if (typeof load !== 'function' || this._loaded.has(content) || this._requests.has(content)) return;
+        const target = content.querySelector(':scope > .accordion-content') || content;
+        const controller = new AbortController();
+        const {signal} = controller;
+        const status = document.createElement('div');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Loading…';
+        target.append(status);
+        const busy = content.getAttribute('aria-busy');
+        content.setAttribute('aria-busy', 'true');
+        const clear = () => {
+            status.remove();
+            if (busy === null) content.removeAttribute('aria-busy');
+            else content.setAttribute('aria-busy', busy);
+            this._requests.delete(content);
+        };
+        this._requests.set(content, () => { clear(); controller.abort(); });
+        try {
+            const result = await load({index, header:this._headers[index], content, signal});
+            if (signal.aborted) return;
+            if (result != null) target.replaceChildren(result);
+            this._loaded.add(content);
+            clear();
+        } catch (error) {
+            if (signal.aborted) return;
+            clear();
+            status.setAttribute('role','alert');
+            status.textContent = 'Could not load this section. ';
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'btn btn-sm';
+            retry.textContent = 'Retry';
+            retry.addEventListener('click', () => {
+                if (document.activeElement === retry) this._triggers[index].focus({preventScroll:true});
+                this.reload(index);
+            });
+            status.append(retry);
+            target.append(status);
+            this._requests.set(content, clear);
+            this._fire('loaderror', error, index);
+        }
+    }
+
+    /** Reload an open panel or mark a closed one for its next opening.
+     * @param {number} index
+     */
+    reload(index) {
+        if (this._destroyed || !this._triggers[index]) return this;
+        const content = this._contents[index];
+        this._requests.get(content)?.();
+        this._loaded.delete(content);
+        if (this.isOpen(index)) this._load(index);
+        return this;
+    }
+
+    destroy() {
+        if (this._destroyed) return;
+        this._destroyed = true;
+        for (const timer of this._timers.values()) clearTimeout(timer);
+        this._timers.clear();
+        for (const cancel of this._requests.values()) cancel();
+        this._controls?.remove();
+        for (const restore of this._original) restore();
+        this._original = [];
+        super.destroy();
     }
 }
 

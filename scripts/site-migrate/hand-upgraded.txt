@@ -182,3 +182,5 @@ showcase/elements/dropdown/builder
 showcase/elements/context-menu/builder
 showcase/elements/tabs/builder
 showcase/elements/tabs/demo
+pages/showcase/elements/accordion.md
+showcase/elements/accordion/builder

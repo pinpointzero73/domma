@@ -315,6 +315,27 @@ export type AccordionChangeEvent = {
 };
 export type AccordionOptions = {
     /**
+     * - Show expand and collapse buttons
+     */
+    controls?: boolean | undefined;
+    /**
+     * - Remember open sections under a local storage key
+     */
+    storageKey?: string | undefined;
+    /**
+     * - Load each section once on first opening
+     */
+    load?: ((request: {
+        index: number;
+        header: HTMLElement;
+        content: HTMLElement;
+        signal: AbortSignal;
+    }) => string | Node | void | Promise<string | Node | void>) | undefined;
+    /**
+     * - Handle a failed section load
+     */
+    onLoadError?: ((error: unknown, index: number) => void) | undefined;
+    /**
      * - Allow several panels open at once
      */
     allowMultiple?: boolean | undefined;
@@ -2611,6 +2632,10 @@ declare class Tabs extends Component {
  */
 /**
  * @typedef {object} AccordionOptions
+ * @property {boolean} [controls=false] - Show expand and collapse buttons
+ * @property {string} [storageKey] - Remember open sections under a local storage key
+ * @property {(request: {index:number, header:HTMLElement, content:HTMLElement, signal:AbortSignal}) => string|Node|void|Promise<string|Node|void>} [load] - Load each section once on first opening
+ * @property {(error: unknown, index: number) => void} [onLoadError] - Handle a failed section load
  * @property {boolean} [allowMultiple=false] - Allow several panels open at once
  * @property {boolean|null} [multiExpand=null] - Alias of allowMultiple (wins when set)
  * @property {number|number[]|null} [activeIndex=null] - Initially open panel index(es); null keeps the markup's active class
@@ -2645,38 +2670,46 @@ declare class Accordion extends Component {
      */
     constructor(selector: string | HTMLElement, options?: AccordionOptions);
     _init(): void;
-    _headers: NodeListOf<any> | undefined;
+    _headers: any[] | undefined;
     _contents: any[] | undefined;
-    /**
-     * Open or close a panel; closes the others unless allowMultiple.
+    _triggers: any[] | undefined;
+    _original: any[] | undefined;
+    _timers: Map<any, any> | undefined;
+    _requests: Map<any, any> | undefined;
+    _loaded: WeakSet<object> | undefined;
+    _remember(node: any, names: any): void;
+    _independent(target: any, trigger: any): any;
+    _disabled(index: any): boolean;
+    _navigate(event: any, index: any): void;
+    _addControls(): void;
+    _controls: HTMLDivElement | undefined;
+    _key(index: any): any;
+    _readState(): Set<any> | null;
+    _save(): void;
+    /** @returns {number[]} Open panel indexes in document order. */
+    getOpen(): number[];
+    /** @param {number} index */
+    isOpen(index: number): boolean;
+    /** Toggle one panel and emit the existing change event.
      * @param {number} index
      * @returns {this}
      */
     toggle(index: number): this;
-    _open(index: any): void;
-    _close(index: any): void;
-    /**
-     * Open a panel by index.
-     * @param {number} index
-     * @returns {this}
-     */
+    _set(index: any, open: any, initial?: boolean): void;
+    /** @param {number} index */
     open(index: number): this;
-    /**
-     * Close a panel by index.
-     * @param {number} index
-     * @returns {this}
-     */
+    /** @param {number} index */
     close(index: number): this;
-    /**
-     * Open every panel.
-     * @returns {this}
-     */
+    /** Open every panel, including in single-expand mode. */
     openAll(): this;
-    /**
-     * Close every panel.
-     * @returns {this}
-     */
+    /** Close every panel. */
     closeAll(): this;
+    _load(index: any): Promise<void>;
+    /** Reload an open panel or mark a closed one for its next opening.
+     * @param {number} index
+     */
+    reload(index: number): this;
+    _destroyed: boolean | undefined;
 }
 /**
  * @typedef {'primary'|'secondary'|'success'|'danger'|'warning'|'info'} ListGroupVariant
