@@ -7,78 +7,7 @@
    BUTTON ALIASES FOR TOOLS
    ============================================ */
 
-/* Tools use .dm-btn as alias for .btn from elements.css */
-.dm-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    border: 1px solid transparent;
-    border-radius: var(--dm-radius-md);
-    font-size: var(--dm-text-sm);
-    font-weight: 500;
-    text-align: center;
-    text-decoration: none;
-    cursor: pointer;
-    transition: all var(--dm-transition-base);
-    background: var(--dm-surface);
-    color: var(--dm-text);
-    border-color: var(--dm-border);
-}
-
-.dm-btn:hover:not(:disabled) {
-    background: var(--dm-hover-bg);
-}
-
-.dm-btn:focus {
-    outline: none;
-    box-shadow: var(--dm-focus-ring);
-}
-
-.dm-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.dm-btn-primary {
-    background: var(--dm-primary);
-    color: var(--dm-primary-text, var(--dm-white));
-    border-color: var(--dm-primary);
-}
-
-.dm-btn-primary:hover:not(:disabled) {
-    background: var(--dm-primary-hover);
-}
-
-.dm-btn-secondary {
-    background: var(--dm-secondary);
-    color: var(--dm-secondary-text, var(--dm-white));
-    border-color: var(--dm-secondary);
-}
-
-.dm-btn-secondary:hover:not(:disabled) {
-    background: var(--dm-secondary-hover);
-}
-
-.dm-btn-success {
-    background: var(--dm-success);
-    color: var(--dm-success-text, var(--dm-white));
-    border-color: var(--dm-success);
-}
-
-.dm-btn-success:hover:not(:disabled) {
-    background: var(--dm-success-hover);
-}
-
-.dm-btn-danger {
-    background: var(--dm-danger);
-    color: var(--dm-white);
-    border-color: var(--dm-danger);
-}
-
-.dm-btn-danger:hover:not(:disabled) {
-    background: var(--dm-danger-hover);
-}
+/* @domma-button-aliases */
 
 /* ============================================
    THEME ROLLER

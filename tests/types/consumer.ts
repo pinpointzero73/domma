@@ -74,3 +74,11 @@ const appearance = E.themePicker('#appearance', {
     onChange: (id, instance) => { id.toUpperCase(); instance.close(); }
 });
 appearance?.select('system').open().close();
+
+// Numeric callbacks and values remain the default. Named groups use strings.
+const group = E.buttonGroup('#group', {onChange: (value: number | number[] | null) => console.log(value)});
+const numeric: number | number[] | null = group ? group.getValue() : null;
+const namedGroup = E.buttonGroup('#view', {named: true});
+const namedValue: string | string[] | null = namedGroup ? namedGroup.getValue() : null;
+namedGroup?.setValue('list');
+E.button('#save', {variant: 'primary', icon: 'save'})?.loading().progress(75).success();

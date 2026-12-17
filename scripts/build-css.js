@@ -144,7 +144,13 @@ for (const {src, dest, name} of coreCSSFiles) {
     const destPath = join(rootDir, dest);
 
     if (existsSync(srcPath)) {
-        const content = readFileSync(srcPath, 'utf8');
+        let content = readFileSync(srcPath, 'utf8');
+        // Keep the tools' legacy .dm-btn selectors in sync with standalone .btn styles.
+        if (src === 'src/css/domma-tools.css') {
+            const elements = readFileSync(join(rootDir, 'src/css/elements.css'), 'utf8');
+            const buttons = elements.slice(elements.indexOf('.btn {'), elements.indexOf('/* End of shared button styles */'));
+            content = content.replace('/* @domma-button-aliases */', buttons.replaceAll('.btn', '.dm-btn'));
+        }
         const withBanner = cssBanner(name) + content;
         writeFileSync(destPath, withBanner);
 

@@ -207,7 +207,13 @@
     --dm-secondary-text: #1a1a1a;
     --dm-secondary-hover-text: #1a1a1a;
     --dm-danger-text: #ffffff;
-    --dm-danger-hover-text: #ffffff;    --dm-success-text: #1a1a1a;    --dm-info-text: #1a1a1a;
+    --dm-danger-hover-text: #1a1a1a;
+    --dm-success-text: #1a1a1a;
+    --dm-success-hover: #166534;
+    --dm-success-hover-text: #ffffff;
+    --dm-info-text: #1a1a1a;
+    --dm-info-hover: #075985;
+    --dm-info-hover-text: #ffffff;
 
 
 }

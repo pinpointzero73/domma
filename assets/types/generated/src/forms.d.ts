@@ -769,7 +769,7 @@ export type FormFieldDefinition = {
     /**
      * - chooser
      */
-    accentStyle?: "border" | "solid" | "glow" | "overlay" | "underline" | undefined;
+    accentStyle?: "solid" | "border" | "glow" | "overlay" | "underline" | undefined;
     /**
      * - chooser
      */

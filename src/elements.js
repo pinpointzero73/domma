@@ -7,6 +7,7 @@
 
 import {attachSlideoverResize} from './slideover-resize.js';
 import {buildNavbarCards, placeNavbarCard} from './navbar-cards.js';
+import Button, {unavailable} from './components/button.js';
 import Component, {instanceOf, register, unregister} from './component.js';
 import TreeView from './treeview.js';
 import ContextMenu from './context-menu.js';
@@ -4381,10 +4382,15 @@ const Dialog = {
 
 /**
  * @typedef {object} ButtonGroupOptions
+ * @property {false} [named=false] - Index mode. Use named: true for unique data-value strings
+ * @property {boolean} [notifyOnSet=false] - Emit change for setValue calls
  * @property {'single'|'multiple'} [mode='single'] - 'single' behaves like radios, 'multiple' like checkboxes
  * @property {string} [activeClass='active'] - Class on active buttons
  * @property {boolean} [allowEmpty=false] - Single mode: clicking the active button deselects it
  * @property {((value: number|number[]|null, index: number, button: HTMLElement|null) => void)|null} [onChange] - Selection changed (index -1 from selectAll/deselectAll)
+ */
+/**
+ * @typedef {Omit<ButtonGroupOptions, 'named'|'onChange'> & {named: true, onChange?: (value: string|string[]|null, index: number, button: HTMLElement|null) => void}} NamedButtonGroupOptions
  */
 /**
  * A button group. `E.buttonGroup()` returns the first instance; `all()` (non-enumerable) lists every
@@ -4393,6 +4399,7 @@ const Dialog = {
  */
 /**
  * Toggle group over a container's `.btn` children.
+ * @template {number|string} [T=number]
  */
 class ButtonGroup extends Component {
     static componentName = 'button-group';
@@ -4414,119 +4421,119 @@ class ButtonGroup extends Component {
     }
 
     _init() {
-        if (!this.element) return;
-
-        this.buttons = Array.from(this.element.querySelectorAll('.btn'));
-
+        const el = this.element;
+        if (!el) return;
+        // A toolbar can contain an independent split action or nested group.
+        this.buttons = Array.from(el.querySelectorAll('.btn')).filter(btn => {
+            const owner = btn.parentElement.closest('.btn-split, .navbar, .btn-group, .btn-group-vertical, .btn-group-segmented, [data-dm-button-group]');
+            return owner === el || !el.contains(owner);
+        });
+        this._original = this.buttons.map(btn => ['data-index', 'aria-pressed'].map(key => [key, btn.getAttribute(key)]));
+        this._role = el.getAttribute('role');
+        el.setAttribute('data-dm-button-group', '');
+        if (!this._role) el.setAttribute('role', 'group');
         this.buttons.forEach((btn, index) => {
             btn.dataset.index = index;
-            this._addEventListener(btn, 'click', (e) => {
+            this._addEventListener(btn, 'click', e => {
                 e.preventDefault();
-                this._handleClick(btn, index);
+                this.toggle(this._value(btn));
+            });
+            this._addEventListener(btn, 'keydown', e => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return;
+                const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+                if (!keys.includes(e.key)) return;
+                e.preventDefault();
+                const enabled = this.buttons.filter(b => !unavailable(b) && !b.hidden);
+                if (!enabled.length) return;
+                const dir = ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 1;
+                const next = e.key === 'Home' ? enabled[0] : e.key === 'End' ? enabled.at(-1)
+                    : enabled[(enabled.indexOf(btn) + dir + enabled.length) % enabled.length];
+                next.focus();
+                if (this.options.mode === 'single') this._apply([next], this.buttons.indexOf(next));
             });
         });
+        this._sync();
     }
 
-    _handleClick(btn, index) {
-        const wasActive = btn.classList.contains(this.options.activeClass);
+    _value(btn) {
+        return this.options.named ? btn.dataset.value ?? btn.value : Number(btn.dataset.index);
+    }
 
-        if (this.options.mode === 'single') {
-            // In single mode, deselect all others
-            if (!wasActive || !this.options.allowEmpty) {
-                this.buttons.forEach(b => b.classList.remove(this.options.activeClass));
-                btn.classList.add(this.options.activeClass);
-            } else if (this.options.allowEmpty) {
-                btn.classList.remove(this.options.activeClass);
-            }
-        } else {
-            // In multiple mode, just toggle this button
-            btn.classList.toggle(this.options.activeClass);
+    _sync() {
+        let found = false;
+        for (const btn of this.buttons) {
+            if (found && this.options.mode === 'single') btn.classList.remove(this.options.activeClass);
+            const pressed = btn.classList.contains(this.options.activeClass);
+            btn.setAttribute('aria-pressed', String(pressed));
+            found ||= pressed;
         }
-
-        this._fire('change', this.getValue(), index, btn);
     }
 
-    /**
-     * Get the current value(s)
-     * @returns {number|number[]|null} Index (single) or array of indices (multiple)
-     */
+    _apply(chosen, index = -1, notify = true) {
+        const before = this.buttons.map(b => b.classList.contains(this.options.activeClass));
+        this.buttons.forEach(btn => btn.classList.toggle(this.options.activeClass, chosen.includes(btn)));
+        this._sync();
+        if (notify && this.buttons.some((btn, i) => before[i] !== btn.classList.contains(this.options.activeClass))) {
+            this._fire('change', this.getValue(), index, this.buttons[index] || null);
+        }
+        return this;
+    }
+
+    _selected() {
+        return this.buttons.filter(btn => btn.classList.contains(this.options.activeClass));
+    }
+
+    /** @returns {T|T[]|null} */
     getValue() {
-        const activeIndices = this.buttons
-            .map((btn, i) => btn.classList.contains(this.options.activeClass) ? i : -1)
-            .filter(i => i !== -1);
-
-        if (this.options.mode === 'single') {
-            return activeIndices.length > 0 ? activeIndices[0] : null;
-        }
-        return activeIndices;
+        const selected = this._selected().map(b => this._value(b));
+        return this.options.mode === 'single' ? selected[0] ?? null : selected;
     }
 
-    /**
-     * Get the active button element(s)
-     * @returns {HTMLElement|HTMLElement[]|null}
-     */
+    /** @returns {HTMLElement|HTMLElement[]|null} */
     getActive() {
-        const active = this.buttons.filter(btn =>
-            btn.classList.contains(this.options.activeClass)
-        );
-
-        if (this.options.mode === 'single') {
-            return active.length > 0 ? active[0] : null;
-        }
-        return active;
+        const selected = this._selected();
+        return this.options.mode === 'single' ? selected[0] ?? null : selected;
     }
 
-    /**
-     * Set the active button(s) by index
-     * @param {number|number[]} value - Index or array of indices
-     * @returns {this}
-     */
+    /** @param {T|T[]|null} value */
     setValue(value) {
-        const indices = Array.isArray(value) ? value : [value];
+        const values = Array.isArray(value) ? value : [value];
+        const chosen = this.buttons.filter(b => !unavailable(b) && values.includes(this._value(b)));
+        if (!chosen.length && values.length && value != null) return this;
+        return this._apply(chosen, -1, !!this.options.notifyOnSet);
+    }
 
+    /** @param {T} value */
+    toggle(value) {
+        const btn = this.buttons.find(b => this._value(b) === value);
+        if (!btn || unavailable(btn)) return this;
+        const chosen = this._selected();
+        const index = this.buttons.indexOf(btn);
+        if (this.options.mode === 'single') {
+            return this._apply(chosen.includes(btn) && this.options.allowEmpty ? [] : [btn], index);
+        }
+        return this._apply(chosen.includes(btn) ? chosen.filter(b => b !== btn) : [...chosen, btn], index);
+    }
+
+    selectAll() {
+        return this.options.mode === 'multiple' ? this._apply(this.buttons.filter(b => !unavailable(b))) : this;
+    }
+
+    deselectAll() {
+        return this._apply([]);
+    }
+
+    destroy() {
         this.buttons.forEach((btn, i) => {
-            if (indices.includes(i)) {
-                btn.classList.add(this.options.activeClass);
-            } else {
-                btn.classList.remove(this.options.activeClass);
+            for (const [key, value] of this._original[i]) {
+                if (value === null) btn.removeAttribute(key);
+                else btn.setAttribute(key, value);
             }
         });
-
-        return this;
-    }
-
-    /**
-     * Toggle a specific button by index
-     * @param {number} index
-     * @returns {this}
-     */
-    toggle(index) {
-        if (index >= 0 && index < this.buttons.length) {
-            this._handleClick(this.buttons[index], index);
-        }
-        return this;
-    }
-
-    /**
-     * Select all buttons (multiple mode only)
-     * @returns {this}
-     */
-    selectAll() {
-        if (this.options.mode === 'multiple') {
-            this.buttons.forEach(btn => btn.classList.add(this.options.activeClass));
-            this._fire('change', this.getValue(), -1, null);
-        }
-        return this;
-    }
-
-    /**
-     * Deselect all buttons
-     * @returns {this}
-     */
-    deselectAll() {
-        this.buttons.forEach(btn => btn.classList.remove(this.options.activeClass));
-        this._fire('change', this.getValue(), -1, null);
-        return this;
+        if (!this._role) this.element.removeAttribute('role');
+        this.element.removeAttribute('data-dm-button-group');
+        this._onDestroy?.();
+        super.destroy();
     }
 }
 
@@ -4870,7 +4877,7 @@ class Navbar extends Component {
             actions.forEach((action, index) => {
                 const variant = action.variant || 'primary';
                 const actionIconHTML = action.icon ? `<span data-icon="${action.icon}" data-size="16" style="margin-right: 6px; vertical-align: middle;"></span>` : '';
-                html += `<a href="${action.url || '#'}" class="navbar-action dm-btn dm-btn-${variant}" data-action="${index}">${actionIconHTML}${action.text}</a>`;
+                html += `<a href="${action.url || '#'}" class="navbar-action dm-btn dm-btn-${variant} btn btn-${variant}" data-action="${index}">${actionIconHTML}${action.text}</a>`;
             });
             html += '</div>';
         }
@@ -4908,6 +4915,13 @@ class Navbar extends Component {
         return [...this._choices].filter(([, choice]) => choice.checked)
             .sort(([a], [b]) => a.localeCompare(b, 'en', {numeric: true}))
             .map(([, choice]) => choice.item);
+    }
+
+    /** Dismiss open dropdowns without moving focus. */
+    closeDropdowns() {
+        this._pinned = null;
+        this._reconcileDropdowns(null, true);
+        return this;
     }
 
     _syncCardGroups() {
@@ -5082,7 +5096,7 @@ class Navbar extends Component {
         this._addEventListener(window, 'resize', () => {
             if (this.options.dropdown === 'cards') {
                 this._syncCardGroups();
-                if (window.innerWidth >= 993) {
+                if (window.innerWidth >= 993 || this.element.closest('.btn-split')) {
                     this.element.querySelectorAll('.navbar-dropdown.open > .dm-nc-card').forEach(menu => placeNavbarCard(menu));
                 }
             }
@@ -5180,7 +5194,7 @@ class Navbar extends Component {
             if (dropdown.classList.contains('dm-nc-group')) return;
             const card = dropdown.querySelector(':scope > .dm-nc-card');
             if (card) {
-                if (window.innerWidth >= 993) placeNavbarCard(card, previous);
+                if (window.innerWidth >= 993 || card.closest('.btn-split')) placeNavbarCard(card, previous);
                 return;
             }
         }
@@ -10706,8 +10720,11 @@ class DatePicker extends Component {
  * @property {(options?: CookieConsentOptions) => CookieConsentInstance} cookieConsent - The page's cookie consent banner (one per page)
  * @property {(selector?: string|HTMLElement|null, options?: import('./components/back-to-top.js').BackToTopOptions) => import('./components/back-to-top.js').BackToTopInstance} backToTop
  *   Create a BackToTop button: a button / link selector is used as the button, anything else adds one
+ * @property {(selector: string|HTMLElement, options?: import('./components/button.js').ButtonOptions) => Button|null} button - Enhance a button with feedback, toggle or split actions
  * @property {{
- *   (selector: string|HTMLElement, options?: ButtonGroupOptions): (ButtonGroupInstance & {all(): ButtonGroup[]})|null,
+ *   (selector: string|HTMLElement, options?: ButtonGroupOptions): ButtonGroupInstance|null,
+ *   (selector: string|HTMLElement, options: NamedButtonGroupOptions): (ButtonGroup<string> & {all(): ButtonGroup<string>[]})|null,
+ *   all(selector: string|HTMLElement, options: NamedButtonGroupOptions): ButtonGroup<string>[],
  *   all(selector: string|HTMLElement, options?: ButtonGroupOptions): ButtonGroup[]
  * }} buttonGroup
  *   A button group on every match; returns the first (with `all()` for the rest). `E.buttonGroup.all()`
@@ -10938,6 +10955,18 @@ export const elements = {
         return instance;
     },
 
+    button(selector, options = {}) {
+        const el = resolveElement(selector);
+        if (!el) return null;
+        instanceOf(el, 'button')?.destroy();
+        const instance = new Button(el, options, (host, config) => new Navbar(host, config));
+        this._instances.set(el, instance);
+        instance._onDestroy = () => {
+            if (this._instances.get(el) === instance) this._instances.delete(el);
+        };
+        return instance;
+    },
+
     buttonGroup(selector, options = {}) {
         // Support multiple elements
         const selectorElements = typeof selector === 'string'
@@ -10947,8 +10976,12 @@ export const elements = {
         const instances = [];
 
         for (const el of selectorElements) {
+            instanceOf(el, 'button-group')?.destroy();
             const instance = new ButtonGroup(el, options);
             this._instances.set(el, instance);
+            instance._onDestroy = () => {
+                if (this._instances.get(el) === instance) this._instances.delete(el);
+            };
             instances.push(instance);
         }
 
