@@ -8,6 +8,14 @@ sortOrder: 50
 
 [hero title="Toast" tagline="Temporary notification messages that appear and auto-dismiss with customizable styling and positioning" align="center"][/hero]
 
+## Toast builder
+
+[showcase-demo id="showcase/elements/toast/builder" title="Toast builder" /]
+
+Use `queue: true` to wait for a free slot in creation order. The default still replaces the oldest message. Set the same `maxToasts` across a queue. Check `isQueued()` or clear visible and waiting messages with `E.toast.closeAll()`.
+
+Give repeated text updates of one type a shared `groupKey`. The first toast keeps its settings, shows the latest message and exposes `getCount()`. Messages with actions or HTML stay separate. Use `duration: 0` for persistent tasks, then `setProgress(percent)` and `close()` on completion. Keyboard focus pauses dismissal. Undo uses an ordinary action with your own restore handler.
+
 ## Overview
 
 Toast notifications provide lightweight, non-blocking feedback to users. They appear briefly at screen edges and auto-dismiss, perfect for success confirmations, warnings, and informational messages.

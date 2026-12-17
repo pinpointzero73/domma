@@ -40,6 +40,10 @@ function typeIcon(type) {
 
 const containers = {};
 let live = [];
+const waiting = [];
+function drain() {
+    while (waiting.length && live.length < waiting[0]._limit()) waiting.shift().open();
+}
 
 function containerFor(position) {
     let box = containers[position];
@@ -84,6 +88,9 @@ function containerFor(position) {
  * @property {ToastAction[]} [actions] - Action buttons
  * @property {ToastAction} [action] - One action button (used when `actions` is empty)
  * @property {number} [maxToasts=5] - Maximum number of toasts on screen; the oldest closes
+ * @property {boolean} [queue=false] - Wait for space instead of replacing the oldest toast
+ * @property {string} [groupKey] - Combine repeated text messages under one key
+ * @property {number} [progress] - Task progress from 0 to 100 instead of countdown
  * @property {string} [className] - Extra classes on the toast
  * @property {((toast: ToastInstance) => void)|null} [onShow] - When the toast shows
  * @property {((toast: ToastInstance) => void)|null} [onClose] - After the exit animation, just before removal
@@ -149,6 +156,8 @@ export class Toast extends Component {
         this._remaining = 0;
         this._started = 0;
         this._paused = false;
+        this._holds = new Set();
+        this._count = 1;
         this._render();
         this._bind();
     }
@@ -211,15 +220,44 @@ export class Toast extends Component {
         }
 
         this._bar = null;
-        if (flag(o.showProgress, true) && num(o.duration, 3000) > 0) {
-            const track = document.createElement('div');
-            track.className = 'domma-toast-progress';
-            this._bar = document.createElement('div');
-            this._bar.className = 'domma-toast-progress-bar';
-            track.appendChild(this._bar);
-            el.appendChild(track);
-        }
+        if (o.progress != null || (flag(o.showProgress, true) && num(o.duration, 3000) > 0)) this._createBar();
+        if (o.progress != null) this.setProgress(o.progress);
         el.style.setProperty('--dm-toast-duration', `${num(o.animationDuration, 300)}ms`);
+    }
+
+    _createBar() {
+        const track = document.createElement('div');
+        track.className = 'domma-toast-progress';
+        this._bar = document.createElement('div');
+        this._bar.className = 'domma-toast-progress-bar';
+        track.appendChild(this._bar);
+        this.element.appendChild(track);
+    }
+
+    /** @param {number} percent */
+    setProgress(percent) {
+        if (!this._bar) this._createBar();
+        const value = Math.max(0, Math.min(100, num(percent, 0)));
+        this.options.progress = value;
+        const track = this._bar.parentElement;
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-label', this.options.title || 'Progress');
+        track.setAttribute('aria-valuenow', String(value));
+        this._bar.style.transition = 'none';
+        this._bar.style.width = value + '%';
+        return this;
+    }
+
+    getCount() { return this._count; }
+
+    _repeat(message) {
+        this.setMessage(message);
+        const count = document.createElement('strong');
+        count.textContent = ' ×' + (++this._count);
+        this._messageEl.appendChild(count);
+        this._remaining = num(this.options.duration, 3000);
+        if (this._visible && !this._paused) this._startTimer();
+        return this;
     }
 
     _writeMessage() {
@@ -248,6 +286,10 @@ export class Toast extends Component {
     }
 
     _bind() {
+        this._addEventListener(this.element, 'focusin', () => this._pause('focus'));
+        this._addEventListener(this.element, 'focusout', event => {
+            if (!this.element.contains(event.relatedTarget)) this._resume('focus');
+        });
         this._addEventListener(this.element, 'mouseenter', () => {
             if (flag(this.options.pauseOnHover, true)) this._pause();
         });
@@ -262,11 +304,13 @@ export class Toast extends Component {
         if (this._remaining <= 0) return;
         this._started = Date.now();
         this._timer = setTimeout(() => this.close(), this._remaining);
-        if (this._bar) {
+        if (this._bar && this.options.progress == null) {
             const bar = this._bar;
             bar.style.transition = 'none';
             bar.style.width = `${(this._remaining / num(this.options.duration, 3000)) * 100}%`;
+            const timer = this._timer;
             const run = () => {
+                if (timer !== this._timer || this.options.progress != null) return;
                 bar.style.transition = `width ${this._remaining}ms linear`;
                 bar.style.width = '0%';
             };
@@ -275,13 +319,14 @@ export class Toast extends Component {
         }
     }
 
-    _pause() {
+    _pause(reason = 'hover') {
+        this._holds.add(reason);
         if (this._paused || !this._timer) return;
         this._paused = true;
         clearTimeout(this._timer);
         this._timer = null;
-        this._remaining = Math.max(0, this._remaining - (Date.now() - this._started));
-        if (this._bar) {
+        this._remaining = Math.max(1, this._remaining - (Date.now() - this._started));
+        if (this._bar && this.options.progress == null) {
             const width = this._bar.getBoundingClientRect().width;
             const track = this._bar.parentElement?.getBoundingClientRect().width || 0;
             this._bar.style.transition = 'none';
@@ -290,12 +335,18 @@ export class Toast extends Component {
         this._fire('pause', this);
     }
 
-    _resume() {
+    _resume(reason = 'hover') {
+        this._holds.delete(reason);
+        if (this._holds.size) return;
         if (!this._paused) return;
         this._paused = false;
         this._startTimer();
         this._fire('resume', this);
     }
+
+    _limit() { return Math.max(1, Math.floor(num(this.options.maxToasts, 5))); }
+
+    isQueued() { return waiting.includes(this); }
 
     // ---- public API -----------------------------------------------------
 
@@ -304,17 +355,24 @@ export class Toast extends Component {
      * @returns {this}
      */
     open() {
-        if (this._visible) return this;
+        if (this._visible || this.isQueued()) return this;
+        clearTimeout(this._exit);
+        if (!this._eventHandlers.length) this._bind();
+        this._holds.clear();
+        this._paused = false;
         const o = this.options;
-        while (live.length >= num(o.maxToasts, 5)) {
-            const oldest = live.shift();
-            oldest?.close();
+        if (flag(o.queue) && live.length >= this._limit()) {
+            this.element.remove();
+            waiting.push(this);
+            return this;
         }
+        while (live.length >= this._limit()) live[0]._dismiss();
         this._visible = true;
         live.push(this);
         const box = containerFor(o.position || 'top-right');
         box.appendChild(this.element);
         const reveal = () => {
+            if (!this._visible) return;
             this.element.classList.remove('hiding');
             this.element.classList.add('show');
         };
@@ -331,6 +389,17 @@ export class Toast extends Component {
      * @returns {this}
      */
     close() {
+        this._dismiss();
+        drain();
+        return this;
+    }
+
+    _dismiss() {
+        if (this.isQueued()) {
+            waiting.splice(waiting.indexOf(this), 1);
+            this._fire('close', this);
+            return this;
+        }
         if (!this._visible) return this;
         this._visible = false;
         clearTimeout(this._timer);
@@ -338,8 +407,9 @@ export class Toast extends Component {
         live = live.filter(t => t !== this);
         this.element.classList.remove('show');
         this.element.classList.add('hiding');
-        setTimeout(() => {
+        this._exit = setTimeout(() => {
             this._fire('close', this);
+            if (this._visible || this.isQueued()) return;
             this.element.remove();
             super.destroy();
         }, num(this.options.animationDuration, 300));
@@ -435,11 +505,14 @@ export class Toast extends Component {
      * @returns {void}
      */
     destroy() {
+        clearTimeout(this._exit);
+        if (this.isQueued()) waiting.splice(waiting.indexOf(this), 1);
         clearTimeout(this._timer);
         this._visible = false;
         live = live.filter(t => t !== this);
         this.element.remove();
         super.destroy();
+        drain();
     }
 }
 
@@ -453,6 +526,13 @@ export function showToast(message, options = {}) {
     if (message && typeof message === 'object' && !(typeof Node !== 'undefined' && message instanceof Node)) {
         options = {...message, ...options};
         message = options.message;
+    }
+    // A group never inherits another message's HTML trust or action handlers.
+    if (options.groupKey && !options.html && !options.action && !options.actions?.length) {
+        const match = [...live, ...waiting].find(({options: o}) =>
+            o.groupKey === options.groupKey && !o.html && !o.actions?.length &&
+            (o.type || 'default') === (options.type || 'default'));
+        if (match) return match._repeat(message ?? '');
     }
     return new Toast(message, options).open();
 }
@@ -476,8 +556,7 @@ export const toast = Object.assign(
         warning: typed('warning'),
         info: typed('info'),
         closeAll() {
-            for (const t of [...live]) t.close();
-            live = [];
+            for (const t of [...waiting, ...live]) t._dismiss();
         }
     }
 );

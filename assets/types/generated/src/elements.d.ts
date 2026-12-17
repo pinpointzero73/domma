@@ -593,6 +593,14 @@ export type DropdownOptions = {
 export type DropdownInstance = Dropdown;
 export type DesktopNotificationOptions = {
     /**
+     * - Show a text toast on native failure
+     */
+    fallback?: boolean | undefined;
+    /**
+     * - Allow prompting when permission is undecided
+     */
+    requestPermission?: boolean | undefined;
+    /**
      * - Notification title
      */
     title?: string | undefined;
@@ -2431,6 +2439,8 @@ export type Elements = {
 };
 /**
  * @typedef {object} DesktopNotificationOptions
+ * @property {boolean} [fallback=false] - Show a text toast on native failure
+ * @property {boolean} [requestPermission=true] - Allow prompting when permission is undecided
  * @property {string} [title='Notification'] - Notification title
  * @property {string} [body=''] - Body text
  * @property {string|null} [icon=null] - Icon URL
@@ -2493,15 +2503,13 @@ export class DesktopNotification {
     /** The native notification once shown. @type {Notification|null} */
     notification: Notification | null;
     _shown: boolean;
-    /**
-     * Show the notification (asks for permission first when it has not been decided)
-     * @returns {Promise<this>} Resolves once shown, or at once when unsupported/denied (onError is called)
-     */
+    _forget(): void;
+    _failed(error: any): this;
+    _toast: import("./components/toast.js").Toast | null | undefined;
+    /** @returns {Promise<this>} */
     show(): Promise<this>;
-    /**
-     * Close the notification
-     * @returns {this}
-     */
+    _pending: {} | null | undefined;
+    /** @returns {this} */
     close(): this;
     /**
      * Check if notification is currently shown

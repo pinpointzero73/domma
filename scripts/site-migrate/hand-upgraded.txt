@@ -188,3 +188,7 @@ pages/showcase/elements/tooltip.md
 pages/showcase/elements/popover.md
 showcase/elements/tooltip/builder
 showcase/elements/popover/builder
+pages/showcase/elements/toast.md
+showcase/elements/toast/builder
+pages/showcase/elements/notification.md
+showcase/elements/notification/builder

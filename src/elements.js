@@ -2219,6 +2219,8 @@ class Dropdown extends Component {
 
 /**
  * @typedef {object} DesktopNotificationOptions
+ * @property {boolean} [fallback=false] - Show a text toast on native failure
+ * @property {boolean} [requestPermission=true] - Allow prompting when permission is undecided
  * @property {string} [title='Notification'] - Notification title
  * @property {string} [body=''] - Body text
  * @property {string|null} [icon=null] - Icon URL
@@ -2295,12 +2297,7 @@ class DesktopNotification {
      * @returns {void}
      */
     static closeAll() {
-        DesktopNotification._instances.forEach(instance => {
-            if (instance.isShown()) {
-                instance.close();
-            }
-        });
-        DesktopNotification._instances = [];
+        for (const instance of [...DesktopNotification._instances]) instance.close();
     }
 
     /**
@@ -2315,39 +2312,45 @@ class DesktopNotification {
         this._shown = false;
     }
 
-    /**
-     * Show the notification (asks for permission first when it has not been decided)
-     * @returns {Promise<this>} Resolves once shown, or at once when unsupported/denied (onError is called)
-     */
-    async show() {
-        if (!DesktopNotification.isSupported) {
-            console.warn('Notifications are not supported in this browser');
-            if (this.options.onError) {
-                this.options.onError(new Error('Notifications not supported'));
-            }
-            return this;
-        }
+    _forget() {
+        this._shown = false;
+        const index = DesktopNotification._instances.indexOf(this);
+        if (index >= 0) DesktopNotification._instances.splice(index, 1);
+    }
 
-        // Check permission
-        if (DesktopNotification.permission !== 'granted') {
-            if (DesktopNotification.permission === 'default') {
-                // Auto-request if not yet decided
-                const permission = await DesktopNotification.requestPermission();
-                if (permission !== 'granted') {
-                    console.warn('Notification permission denied');
-                    if (this.options.onError) {
-                        this.options.onError(new Error('Permission denied'));
+    _failed(error) {
+        this._forget();
+        if (this.options.fallback) {
+            const toast = toastApi(this.options.body || '', {
+                title: this.options.title, duration: this.options.requireInteraction ? 0 : 5000,
+                onClose: () => {
+                    if (this._toast === toast) {
+                        this._toast = null;
+                        this._forget();
                     }
-                    return this;
                 }
-            } else {
-                console.warn('Notification permission denied');
-                if (this.options.onError) {
-                    this.options.onError(new Error('Permission denied'));
-                }
-                return this;
-            }
+            });
+            this._toast = toast;
+            this._shown = true;
+            DesktopNotification._instances.push(this);
         }
+        this.options.onError?.(error, this);
+        return this;
+    }
+
+    /** @returns {Promise<this>} */
+    async show() {
+        if (this._shown || this._pending) return this;
+        if (!DesktopNotification.isSupported) return this._failed(new Error('Notifications not supported'));
+        DesktopNotification._instances.push(this);
+        let permission = DesktopNotification.permission = Notification.permission;
+        if (permission === 'default' && this.options.requestPermission !== false) {
+            const token = this._pending = {};
+            permission = await DesktopNotification.requestPermission();
+            if (this._pending !== token) return this;
+            this._pending = null;
+        }
+        if (permission !== 'granted') return this._failed(new Error('Permission denied'));
 
         try {
             // Create notification options
@@ -2366,69 +2369,36 @@ class DesktopNotification {
             this.notification = new Notification(this.options.title, notificationOptions);
             this._shown = true;
 
-            // Add to instances
-            DesktopNotification._instances.push(this);
-
-            // Setup event handlers
-            if (this.options.onClick) {
-                this.notification.onclick = (event) => {
-                    this.options.onClick(event, this);
-                };
-            }
-
-            if (this.options.onClose) {
-                this.notification.onclose = (event) => {
-                    this._shown = false;
-                    // Remove from instances
-                    const index = DesktopNotification._instances.indexOf(this);
-                    if (index > -1) {
-                        DesktopNotification._instances.splice(index, 1);
-                    }
-                    this.options.onClose(event, this);
-                };
-            } else {
-                // Default onclose to clean up instances
-                this.notification.onclose = () => {
-                    this._shown = false;
-                    const index = DesktopNotification._instances.indexOf(this);
-                    if (index > -1) {
-                        DesktopNotification._instances.splice(index, 1);
-                    }
-                };
-            }
-
-            if (this.options.onError) {
-                this.notification.onerror = (event) => {
-                    this._shown = false;
-                    this.options.onError(event, this);
-                };
-            }
-
-            if (this.options.onShow) {
-                this.notification.onshow = (event) => {
-                    this.options.onShow(event, this);
-                };
-            }
-
+            const current = this.notification;
+            current.onclick = event => this.options.onClick?.(event, this);
+            current.onshow = event => this.options.onShow?.(event, this);
+            current.onclose = event => {
+                if (this.notification === current) {
+                    this.notification = null;
+                    this._forget();
+                }
+                this.options.onClose?.(event, this);
+            };
+            current.onerror = event => {
+                if (this.notification !== current) return;
+                this.notification = null;
+                this._failed(event);
+            };
         } catch (error) {
-            console.error('Error showing notification:', error);
-            if (this.options.onError) {
-                this.options.onError(error);
-            }
+            return this._failed(error);
         }
-
         return this;
     }
 
-    /**
-     * Close the notification
-     * @returns {this}
-     */
+    /** @returns {this} */
     close() {
-        if (this.notification && this._shown) {
-            this.notification.close();
-            this._shown = false;
-        }
+        this._pending = null;
+        this._forget();
+        const native = this.notification;
+        this.notification = null;
+        native?.close();
+        this._toast?.close();
+        this._toast = null;
         return this;
     }
 
