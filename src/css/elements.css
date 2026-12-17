@@ -11886,3 +11886,9 @@ a.avatar-more-person:hover .avatar-more-name {
 .dm-dialog-overlay .form-label + .dm-dialog-input { margin-top: .25rem; }
 .dm-dialog-error { margin-top: .6rem; color: var(--dm-danger); }
 .dm-dialog[aria-busy=true] .dm-dialog-footer { cursor: progress; }
+
+:where(.dm-slideover) { box-sizing: border-box; max-width: 100vw; max-height: 100vh; max-height: 100dvh; }
+:where(.dm-slideover) > .dm-slideover-body:where(:not(:empty)) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+:where(.dm-slideover) > .dm-slideover-header { flex-shrink: 0; display: flex; align-items: center; gap: .75rem; padding: .8rem 1rem; border-bottom: 1px solid var(--dm-border); }
+:where(.dm-slideover-header) > .dm-slideover-close { margin-inline-start: auto; }
+:where(.dm-slideover-header) > .dm-slideover-title { margin: 0; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }

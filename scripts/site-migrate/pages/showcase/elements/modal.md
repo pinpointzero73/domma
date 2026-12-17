@@ -8,6 +8,40 @@ sortOrder: 50
 
 [hero title="Modal" tagline="Dialog windows that overlay main content, focusing attention on specific tasks or messages" align="center"][/hero]
 
+## Modal builder
+
+Try saving an edit, retry a failed save or press Escape with unsaved changes. The builder gives you the code for your settings.
+
+[showcase-demo id="showcase/elements/modal/builder" title="Modal builder" /]
+
+### Save before closing
+
+Use `action` for a button that should wait for a result. Return `false` to keep the modal open for corrections. Set `close: false` for an action such as Apply. Existing `onClick` handlers keep their original timing.
+
+```js
+function editProfile(form, save) {
+    return E.modal({
+        title: 'Edit profile',
+        content: form,
+        resizable: true,
+        resizeKey: 'profile-width',
+        buttons: [
+            { text: 'Cancel' },
+            { text: 'Save', busyText: 'Saving…', action: async () => {
+                if (!form.reportValidity()) return false;
+                return save(new FormData(form));
+            } }
+        ]
+    }).open();
+}
+```
+
+Modal resizing is opt-in. Drag the right edge or focus it and use Left and Right. Shift takes larger steps. Home and End select the minimum and maximum. Set `minResizeSize` and `maxResizeSize` in pixels. The width stays within 90% of the viewport. Supply `resizeKey` to remember the width locally. Double-click the handle or call `resetSize()` to restore the original size.
+
+### Pending work and errors
+
+`onBeforeClose` can return a boolean or a promise. Return `false` to stay open. While a guard or `runAction(task, close)` is pending, `isBusy()` returns true and the panel blocks duplicate actions and dismissal. Set a timeout on network requests so the user can retry. A rejected promise keeps edits in place, shows `errorText` and calls `onActionError`. Use `destroy()` for unconditional teardown.
+
 ## Overview
 
 Modals are dialog windows that overlay the main content, focusing user attention on a specific task or message. They're essential for confirmations, forms, alerts, and detailed views without leaving the current page context.

@@ -1581,6 +1581,15 @@ export type SlideoverOptions = {
      */
     size?: string | undefined;
     /**
+     * - Await schema onSave and close on success
+     */
+    closeOnSave?: boolean | undefined;
+    /**
+     * - Retry message after a rejected action
+     */
+    errorText?: string | undefined;
+    onActionError?: ((error: unknown, panel: SlideoverInstance) => void) | undefined;
+    /**
      * - Drag or keyboard-resize from the inner edge
      */
     resizable?: boolean | undefined;
@@ -1650,7 +1659,7 @@ export type SlideoverOptions = {
     /**
      * - Return false to keep it open
      */
-    onBeforeClose?: ((slideover: SlideoverInstance) => boolean | void) | null | undefined;
+    onBeforeClose?: ((slideover: SlideoverInstance) => boolean | void | Promise<boolean | void>) | null | undefined;
     /**
      * - Closing (before the animation)
      */
@@ -1666,7 +1675,7 @@ export type SlideoverOptions = {
 export type SlideoverCreateOptions = SlideoverOptions & {
     schema?: object;
     data?: Record<string, any>;
-    onSave?: (formData: Record<string, any>, form: any, slideover: SlideoverInstance) => void;
+    onSave?: (formData: Record<string, any>, form: any, slideover: SlideoverInstance) => any;
 };
 export type SlideoverInstance = Slideover;
 export type ProgressionStatus = "planned" | "in-progress" | "completed" | "blocked" | "cancelled";
@@ -4477,6 +4486,9 @@ declare class Pillbox extends Component {
  * @typedef {object} SlideoverOptions
  * @property {'left'|'right'|'top'|'bottom'} [position='right'] - Edge it slides from
  * @property {SlideoverSize|string} [size='lg'] - A preset (sm 25%, md 50%, lg 75%, xl 90%, full), a customSizes key, or a CSS length ('400px', '60%', '30rem')
+ * @property {boolean} [closeOnSave=false] - Await schema onSave and close on success
+ * @property {string} [errorText] - Retry message after a rejected action
+ * @property {(error: unknown, panel: SlideoverInstance) => void} [onActionError]
  * @property {boolean} [resizable=true] - Drag or keyboard-resize from the inner edge
  * @property {string} [resizeKey] - Stable storage key for a preferred width/height
  * @property {number} [minResizeSize] - Minimum pixels (280 width, 160 height), bounded by viewport
@@ -4499,13 +4511,13 @@ declare class Pillbox extends Component {
  * @property {boolean} [returnFocus=true] - Closing puts focus back where it was
  * @property {((slideover: SlideoverInstance) => boolean|void)|null} [onBeforeOpen] - Return false to keep it closed
  * @property {((slideover: SlideoverInstance) => void)|null} [onOpen]
- * @property {((slideover: SlideoverInstance) => boolean|void)|null} [onBeforeClose] - Return false to keep it open
+ * @property {((slideover: SlideoverInstance) => boolean|void|Promise<boolean|void>)|null} [onBeforeClose] - Return false to keep it open
  * @property {((slideover: SlideoverInstance) => void)|null} [onClose] - Closing (before the animation)
  * @property {((slideover: SlideoverInstance) => void)|null} [onClosed] - After the close animation
  */
 /**
  * Options for `E.slideover({...})` / `Slideover.create()`: a new panel at the end of `<body>`.
- * @typedef {SlideoverOptions & {schema?: object, data?: Record<string, any>, onSave?: (formData: Record<string, any>, form: any, slideover: SlideoverInstance) => void}} SlideoverCreateOptions
+ * @typedef {SlideoverOptions & {schema?: object, data?: Record<string, any>, onSave?: (formData: Record<string, any>, form: any, slideover: SlideoverInstance) => any}} SlideoverCreateOptions
  */
 /**
  * @typedef {Slideover} SlideoverInstance
@@ -4514,13 +4526,7 @@ declare class Pillbox extends Component {
  * Panel that slides in from an edge of the viewport.
  */
 declare class Slideover extends Component {
-    /**
-     * Open slideovers, oldest first. Escape closes only the last one: every
-     * open slideover listens on document, so without this one key press
-     * closed the whole stack.
-     */
     static _stack: any[];
-    /** The top-most slideover that is still open and on the page. */
     static _top(): any;
     /** Drop slideovers that were closed or taken off the page without close(). */
     static _prune(): void;
@@ -4570,8 +4576,8 @@ declare class Slideover extends Component {
     _backdrop: HTMLDivElement | null;
     _trap: FocusTrap | null;
     _trapAsked: boolean;
-    _originalBodyOverflow: string | null;
-    _keydownHandler: ((e: any) => void) | null;
+    _cycle: number;
+    _addedAttrs: any[];
     _init(): void;
     _resize: {
         apply: () => void;
@@ -4580,6 +4586,8 @@ declare class Slideover extends Component {
         destroy(): void;
     } | null | undefined;
     _setupElement(): void;
+    _viewportHeight(): "100dvh" | "100vh";
+    _duration(): number;
     _applyPosition(): void;
     _applySize(): void;
     _getSizeValue(): any;
@@ -4605,6 +4613,8 @@ declare class Slideover extends Component {
      * @returns {this}
      */
     open(): this;
+    _closeTimer: any;
+    _openTimer: number | undefined;
     /** Whether this open traps focus: on by default, except beside a page left usable (no backdrop). */
     _wantsTrap(): boolean;
     /**
@@ -4622,6 +4632,19 @@ declare class Slideover extends Component {
      * @returns {this}
      */
     close(): this;
+    /** @private */
+    private _finishClose;
+    /**
+     * Run a guarded task, optionally closing on success.
+     * @param {(panel:this) => any} task - Return false to stay open
+     * @param {boolean} [close=false]
+     * @returns {Promise<boolean>} whether the task succeeded
+     */
+    runAction(task: (panel: this) => any, close?: boolean): Promise<boolean>;
+    /** Whether a guard or action is pending. */
+    isBusy(): boolean;
+    /** Restore the configured size and clear the remembered dimension. */
+    resetSize(): this;
     /**
      * @returns {this}
      */
@@ -4668,6 +4691,7 @@ declare class Slideover extends Component {
      * @returns {this}
      */
     setPosition(position: "left" | "right" | "top" | "bottom"): this;
+    _destroyed: boolean | undefined;
 }
 /**
  * @typedef {'planned'|'in-progress'|'completed'|'blocked'|'cancelled'} ProgressionStatus

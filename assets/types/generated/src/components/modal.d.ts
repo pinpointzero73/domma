@@ -20,9 +20,17 @@ export function showModal(options?: ModalOptions): Promise<string | null>;
  * @property {string} [className] - Extra classes
  * @property {boolean} [close=true] - false keeps the modal open after the click
  * @property {(modal: ModalInstance, event: MouseEvent) => void} [onClick]
+ * @property {(modal: ModalInstance, event: MouseEvent) => any} [action] - Await before closing. Return false to stay open
+ * @property {string} [busyText] - Pending action label
  */
 /**
  * @typedef {object} ModalOptions
+ * @property {boolean} [resizable=false] - Enable the keyboard and pointer handle
+ * @property {number} [minResizeSize] - Minimum resized width in pixels
+ * @property {number} [maxResizeSize] - Maximum resized width in pixels
+ * @property {string} [resizeKey] - Opt into remembering the width under this storage key
+ * @property {string} [errorText] - Retry message after a rejected action
+ * @property {(error: unknown, modal: ModalInstance) => void} [onActionError]
  * @property {boolean} [backdrop=true] - Show backdrop overlay
  * @property {boolean} [backdropClose=true] - Close modal when clicking backdrop
  * @property {boolean} [keyboard=true] - Close modal on Escape key
@@ -51,7 +59,7 @@ export function showModal(options?: ModalOptions): Promise<string | null>;
  * @property {((modal: ModalInstance) => void)|null} [onClose] - When closing starts
  * @property {((modal: ModalInstance) => void)|null} [onClosed] - After close animation completes
  * @property {((modal: ModalInstance) => boolean|void)|null} [onBeforeOpen] - Return false to refuse the open
- * @property {((modal: ModalInstance) => boolean|void)|null} [onBeforeClose] - Return false to refuse the close
+ * @property {((modal: ModalInstance) => boolean|void|Promise<boolean|void>)|null} [onBeforeClose] - Return false to refuse the close
  * @property {((buttonId: string, modal: ModalInstance) => void)|null} [onButtonClick] - A footer button was clicked
  */
 /** @typedef {Modal} ModalInstance */
@@ -117,7 +125,14 @@ export class Modal extends Component {
     _body: HTMLDivElement | undefined;
     _footer: HTMLDivElement | undefined;
     _footerText: HTMLSpanElement | null | undefined;
+    _resize: {
+        apply: () => void;
+        reset: () => void;
+        finish: (event: any) => void;
+        destroy(): void;
+    } | null | undefined;
     _renderButtons(): void;
+    _buttonId: any;
     _bind(): void;
     _downOnBackdrop: boolean | undefined;
     /** A node is ours unless it sits inside another modal nested in this one. */
@@ -125,6 +140,17 @@ export class Modal extends Component {
     _later(fn: any, ms: any): void;
     _clearTimers(): void;
     _duration(): number;
+    /**
+     * Run a guarded task, optionally closing on success.
+     * @param {(panel:this) => any} task - Return false to stay open
+     * @param {boolean} [close=false]
+     * @returns {Promise<boolean>} whether the task succeeded
+     */
+    runAction(task: (panel: this) => any, close?: boolean): Promise<boolean>;
+    /** Whether a guard or action is pending. */
+    isBusy(): boolean;
+    /** Restore the configured size and clear the remembered width. */
+    resetSize(): this;
     /**
      * Open the modal.
      * @returns {this}
@@ -135,6 +161,9 @@ export class Modal extends Component {
      * @returns {this}
      */
     close(): this;
+    /** @private */
+    private _finishClose;
+    _result: any;
     /**
      * Toggle modal visibility.
      * @returns {this}
@@ -211,8 +240,37 @@ export type ModalButton = {
      */
     close?: boolean | undefined;
     onClick?: ((modal: ModalInstance, event: MouseEvent) => void) | undefined;
+    /**
+     * - Await before closing. Return false to stay open
+     */
+    action?: ((modal: ModalInstance, event: MouseEvent) => any) | undefined;
+    /**
+     * - Pending action label
+     */
+    busyText?: string | undefined;
 };
 export type ModalOptions = {
+    /**
+     * - Enable the keyboard and pointer handle
+     */
+    resizable?: boolean | undefined;
+    /**
+     * - Minimum resized width in pixels
+     */
+    minResizeSize?: number | undefined;
+    /**
+     * - Maximum resized width in pixels
+     */
+    maxResizeSize?: number | undefined;
+    /**
+     * - Opt into remembering the width under this storage key
+     */
+    resizeKey?: string | undefined;
+    /**
+     * - Retry message after a rejected action
+     */
+    errorText?: string | undefined;
+    onActionError?: ((error: unknown, modal: ModalInstance) => void) | undefined;
     /**
      * - Show backdrop overlay
      */
@@ -328,7 +386,7 @@ export type ModalOptions = {
     /**
      * - Return false to refuse the close
      */
-    onBeforeClose?: ((modal: ModalInstance) => boolean | void) | null | undefined;
+    onBeforeClose?: ((modal: ModalInstance) => boolean | void | Promise<boolean | void>) | null | undefined;
     /**
      * - A footer button was clicked
      */

@@ -17,6 +17,8 @@
  * each as `onX`, `.on('x')` and `dm:modal:x`.
  */
 
+import {cancelAction, enterPanel, leavePanel, requestClose, runAction, topPanel} from './panel-state.js';
+import {modalResize} from './modal-resize.js';
 import Component from '../component.js';
 import {fill, flag, num, resolveElement, uniqueId} from './shared.js';
 import FocusTrap from './focus-trap.js';
@@ -59,6 +61,8 @@ const STYLES = `
     flex-direction: column;
     max-width: min(var(--dm-modal-width, 600px), 90%);
     max-height: 90vh;
+    max-height: 90dvh;
+    overflow-wrap: anywhere;
     background: var(--dm-surface, #fff);
     color: var(--dm-text, #212529);
     border: 1px solid var(--dm-border, transparent);
@@ -84,7 +88,7 @@ const STYLES = `
     border-bottom: 1px solid var(--dm-border, #e5e7eb);
 }
 .modal-header[hidden], .modal-footer[hidden] { display: none; }
-.modal-title { margin: 0; flex: 1; font-size: 1.25rem; font-weight: 600; color: inherit; }
+.modal-title { min-width: 0; margin: 0; flex: 1; font-size: 1.25rem; font-weight: 600; color: inherit; }
 .modal-close {
     margin-left: auto;
     width: 2rem;
@@ -98,6 +102,10 @@ const STYLES = `
     color: var(--dm-text-muted, #6b7280);
     border-radius: var(--dm-radius-sm, 4px);
 }
+.modal-resize { position:absolute; inset:0 0 0 auto; width:12px; cursor:ew-resize; touch-action:none; }
+.modal-resize::after { content:""; position:absolute; top:calc(50% - 22px); right:4px; width:4px; height:44px; border-radius:4px; background:var(--dm-text-muted,#64748b); }
+.modal-resize:focus-visible { outline:2px solid var(--dm-primary); outline-offset:-2px; }
+.modal-footer button { max-width:100%; overflow-wrap:anywhere; white-space:normal; }
 .modal-close:hover { color: var(--dm-text, #212529); }
 .modal-close:focus-visible, .modal-footer button:focus-visible {
     outline: 2px solid var(--dm-border-focus, var(--dm-primary, #6495ED));
@@ -141,28 +149,6 @@ const STYLES = `
 }
 `;
 
-/** Open modals, newest last - Escape closes only the top one. */
-const openStack = [];
-
-let keyBound = false;
-function onKeyDown(e) {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
-    const top = openStack[openStack.length - 1];
-    if (top && top.options.keyboard !== false && top.options.closeOnEscape !== false) {
-        top.close();
-    }
-}
-function bindKeys() {
-    if (keyBound || typeof document === 'undefined') return;
-    document.addEventListener('keydown', onKeyDown);
-    keyBound = true;
-}
-function unbindKeys() {
-    if (!keyBound || openStack.length) return;
-    document.removeEventListener('keydown', onKeyDown);
-    keyBound = false;
-}
-
 const AUTHORED = ':scope > .modal-header, :scope > .modal-body, :scope > .modal-footer, :scope > .modal-content, :scope > .modal-dialog';
 const LIGHT_CLOSE = '[data-close], [data-dismiss="modal"], [data-dm-close], .modal-close, .btn-close';
 
@@ -182,10 +168,18 @@ function canHostShadow(el) {
  * @property {string} [className] - Extra classes
  * @property {boolean} [close=true] - false keeps the modal open after the click
  * @property {(modal: ModalInstance, event: MouseEvent) => void} [onClick]
+ * @property {(modal: ModalInstance, event: MouseEvent) => any} [action] - Await before closing. Return false to stay open
+ * @property {string} [busyText] - Pending action label
  */
 
 /**
  * @typedef {object} ModalOptions
+ * @property {boolean} [resizable=false] - Enable the keyboard and pointer handle
+ * @property {number} [minResizeSize] - Minimum resized width in pixels
+ * @property {number} [maxResizeSize] - Maximum resized width in pixels
+ * @property {string} [resizeKey] - Opt into remembering the width under this storage key
+ * @property {string} [errorText] - Retry message after a rejected action
+ * @property {(error: unknown, modal: ModalInstance) => void} [onActionError]
  * @property {boolean} [backdrop=true] - Show backdrop overlay
  * @property {boolean} [backdropClose=true] - Close modal when clicking backdrop
  * @property {boolean} [keyboard=true] - Close modal on Escape key
@@ -214,7 +208,7 @@ function canHostShadow(el) {
  * @property {((modal: ModalInstance) => void)|null} [onClose] - When closing starts
  * @property {((modal: ModalInstance) => void)|null} [onClosed] - After close animation completes
  * @property {((modal: ModalInstance) => boolean|void)|null} [onBeforeOpen] - Return false to refuse the open
- * @property {((modal: ModalInstance) => boolean|void)|null} [onBeforeClose] - Return false to refuse the close
+ * @property {((modal: ModalInstance) => boolean|void|Promise<boolean|void>)|null} [onBeforeClose] - Return false to refuse the close
  * @property {((buttonId: string, modal: ModalInstance) => void)|null} [onButtonClick] - A footer button was clicked
  */
 
@@ -379,7 +373,7 @@ export class Modal extends Component {
         style.textContent = STYLES;
         root.appendChild(style);
 
-        const anim = o.animation === false || o.animation === 'none' || o.animation === 'false'
+        const anim = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || o.animation === false || o.animation === 'none' || o.animation === 'false'
             ? 'none' : String(o.animation || 'fade');
         this._host.dataset.animation = anim;
         this._host.style.setProperty('--dm-modal-duration', `${anim === 'none' ? 0 : num(o.animationDuration, 300)}ms`);
@@ -461,6 +455,9 @@ export class Modal extends Component {
 
         dialog.appendChild(content);
         root.appendChild(dialog);
+        this._resize?.destroy();
+        this._resize = flag(o.resizable) ? modalResize(dialog, o) : null;
+        if (this._isOpen) this._resize?.apply();
     }
 
     _renderButtons() {
@@ -475,9 +472,23 @@ export class Modal extends Component {
             button.textContent = btn.text || 'Button';
             button.dataset.buttonId = id;
             button.addEventListener('click', (event) => {
-                this._fire('buttonClick', id, this);
-                if (typeof btn.onClick === 'function') btn.onClick(this, event);
-                if (btn.close !== false) this.close();
+                if (this._pending) return;
+                this._buttonId = id;
+                try {
+                    this._fire('buttonClick', id, this);
+                    if (typeof btn.onClick === 'function') btn.onClick(this, event);
+                } finally {
+                    this._buttonId = null;
+                }
+                const complete = () => {
+                    if (btn.close === false || !this._isOpen) return;
+                    this._buttonId = id;
+                    try { this.close(); } finally { this._buttonId = null; }
+                };
+                if (typeof btn.action === 'function') {
+                    runAction(this, () => btn.action(this, event), false, button, btn.busyText)
+                        .then(ok => { if (ok) complete(); });
+                } else complete();
             });
             footer.appendChild(button);
         });
@@ -533,6 +544,20 @@ export class Modal extends Component {
         return this._host.dataset.animation === 'none' ? 0 : num(this.options.animationDuration, 300);
     }
 
+    /**
+     * Run a guarded task, optionally closing on success.
+     * @param {(panel:this) => any} task - Return false to stay open
+     * @param {boolean} [close=false]
+     * @returns {Promise<boolean>} whether the task succeeded
+     */
+    runAction(task, close = false) { return runAction(this, task, close); }
+
+    /** Whether a guard or action is pending. */
+    isBusy() { return !!this._pending; }
+
+    /** Restore the configured size and clear the remembered width. */
+    resetSize() { this._resize?.reset(); return this; }
+
     // ---- public API -----------------------------------------------------
 
     /**
@@ -540,7 +565,7 @@ export class Modal extends Component {
      * @returns {this}
      */
     open() {
-        if (this._isOpen) return this;
+        if (this._isOpen || this._destroyed) return this;
         if (this._fire('beforeOpen', this) === false) return this;
         this._clearTimers();
         this._isOpen = true;
@@ -552,8 +577,8 @@ export class Modal extends Component {
         this.element.hidden = false;
         host.classList.add('dm-modal-visible');
         if (host !== this.element) this.element.classList.add('dm-modal-visible');
-        openStack.push(this);
-        bindKeys();
+        enterPanel(this);
+        this._resize?.apply();
 
         if (flag(this.options.focus, true) && typeof document !== 'undefined') {
             this._restoreFocus = document.activeElement;
@@ -562,7 +587,7 @@ export class Modal extends Component {
         const show = () => {
             if (!this._isOpen) return;
             host.classList.add('dm-modal-shown');
-            if (flag(this.options.focus, true) && !this.element.contains(document.activeElement)) {
+            if (topPanel() === this && flag(this.options.focus, true) && !this.element.contains(document.activeElement)) {
                 try { this._dialog.focus({preventScroll: true}); } catch { /* not focusable yet */ }
             }
         };
@@ -583,14 +608,20 @@ export class Modal extends Component {
      */
     close() {
         if (!this._isOpen) return this;
-        if (!this._mayClose(this)) return this;
+        const id = this._buttonId ?? null;
+        requestClose(this, () => this._finishClose(id));
+        return this;
+    }
+
+    /** @private */
+    _finishClose(id) {
+        this._resize?.finish();
+        this._result = id;
         this._clearTimers();
         this._isOpen = false;
         const host = this._host;
         host.classList.remove('dm-modal-shown');
-        const i = openStack.indexOf(this);
-        if (i > -1) openStack.splice(i, 1);
-        unbindKeys();
+        leavePanel(this);
         if (this._trap && this._trap.isActive()) {
             // The trap hands focus back now (and to the overlay beneath, when stacked).
             const back = flag(this.options.focus, true) && flag(this.options.returnFocus, true);
@@ -598,6 +629,7 @@ export class Modal extends Component {
             this._restoreFocus = null;
         }
         this._fire('close', this);
+        if (this._isOpen) return this;
 
         const finish = () => {
             host.classList.remove('dm-modal-visible');
@@ -654,6 +686,7 @@ export class Modal extends Component {
      */
     setTitle(title) {
         this.options.title = title;
+        if (this._addedAttrs.includes('aria-label')) this.element.setAttribute('aria-label', title || 'Dialog');
         this._titleEl.textContent = title == null ? '' : String(title);
         this._titleEl.hidden = !title;
         this._header.hidden = !title && (this._authored || !flag(this.options.closeButton, true));
@@ -703,11 +736,13 @@ export class Modal extends Component {
     destroy() {
         if (this._destroyed) return;
         this._destroyed = true;
+        cancelAction(this);
+        this._resize?.destroy();
+        this._resize = null;
         const wasOpen = this._isOpen;
         if (wasOpen) this._forcedClose();
-        const i = openStack.indexOf(this);
-        if (i > -1) openStack.splice(i, 1);
-        unbindKeys();
+        if (this._isOpen) this._finishClose(null);
+        leavePanel(this);
         if (this._trap) {
             this._trap.destroy();
             this._trap = null;
@@ -755,7 +790,7 @@ function ensureContainer() {
     if (!container || !container.isConnected) {
         container = document.createElement('div');
         container.className = 'dm-dialog-container';
-        container.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1040;';
+        container.style.cssText = 'display: contents; pointer-events: none;';
         document.body.appendChild(container);
     }
     return container;
@@ -769,7 +804,7 @@ function ensureContainer() {
 export function createModal(options = {}) {
     const box = ensureContainer();
     const modal = new FactoryModal(null, {...FACTORY_DEFAULTS, ...options});
-    modal.element.style.zIndex = String(Z_BASE + openStack.length * 10);
+    modal.element.style.zIndex = String(Z_BASE);
     box.appendChild(modal.element);
     return modal;
 }
@@ -782,22 +817,19 @@ export function createModal(options = {}) {
  */
 export function showModal(options = {}) {
     return new Promise((resolve) => {
-        let settled = false;
-        const modal = createModal({
-            ...options,
-            onButtonClick(buttonId, instance, ...rest) {
-                if (typeof options.onButtonClick === 'function') options.onButtonClick(buttonId, instance, ...rest);
-                settled = true;
-                resolve(buttonId);
-            }
-        });
-        modal.on('closed', () => {
-            if (!settled) {
-                settled = true;
-                resolve(null);
-            }
+        const modal = createModal({...options, visible:false});
+        modal.on('close', () => resolve(modal._result ?? null));
+        modal.on('closed', () => modal.destroy());
+        // Historically a non-closing choice also returned its id.
+        modal.on('buttonclick', id => {
+            const button = options.buttons?.find((b, i) => (b.id || 'btn-' + i) === id);
+            if (button?.close === false && !button.action) resolve(id);
         });
         modal.open();
+        if (!modal.isOpen() && modal._result === undefined) {
+            modal.destroy();
+            resolve(null);
+        }
     });
 }
 

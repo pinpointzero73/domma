@@ -3620,9 +3620,40 @@
       },
       "onClick": {
         "kind": "function"
+      },
+      "action": {
+        "kind": "function",
+        "doc": "Await before closing. Return false to stay open"
+      },
+      "busyText": {
+        "kind": "string",
+        "doc": "Pending action label"
       }
     },
     "ModalOptions": {
+      "resizable": {
+        "kind": "boolean",
+        "doc": "Enable the keyboard and pointer handle"
+      },
+      "minResizeSize": {
+        "kind": "number",
+        "doc": "Minimum resized width in pixels"
+      },
+      "maxResizeSize": {
+        "kind": "number",
+        "doc": "Maximum resized width in pixels"
+      },
+      "resizeKey": {
+        "kind": "string",
+        "doc": "Opt into remembering the width under this storage key"
+      },
+      "errorText": {
+        "kind": "string",
+        "doc": "Retry message after a rejected action"
+      },
+      "onActionError": {
+        "kind": "function"
+      },
       "backdrop": {
         "kind": "boolean",
         "doc": "Show backdrop overlay"
@@ -5370,6 +5401,17 @@
       "size": {
         "kind": "string",
         "doc": "A preset (sm 25%, md 50%, lg 75%, xl 90%, full), a customSizes key, or a CSS length ('400px', '60%', '30rem')"
+      },
+      "closeOnSave": {
+        "kind": "boolean",
+        "doc": "Await schema onSave and close on success"
+      },
+      "errorText": {
+        "kind": "string",
+        "doc": "Retry message after a rejected action"
+      },
+      "onActionError": {
+        "kind": "function"
       },
       "resizable": {
         "kind": "boolean",

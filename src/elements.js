@@ -5,6 +5,7 @@
  * Note: ThemeRoller, QuickRoller, and Editor are in the separate tools bundle (domma-tools.min.js)
  */
 
+import {cancelAction, enterPanel, leavePanel, requestClose, runAction} from './components/panel-state.js';
 import {attachSlideoverResize} from './slideover-resize.js';
 import {buildNavbarCards, placeNavbarCard} from './navbar-cards.js';
 import Button, {unavailable} from './components/button.js';
@@ -8000,6 +8001,9 @@ class Pillbox extends Component {
  * @typedef {object} SlideoverOptions
  * @property {'left'|'right'|'top'|'bottom'} [position='right'] - Edge it slides from
  * @property {SlideoverSize|string} [size='lg'] - A preset (sm 25%, md 50%, lg 75%, xl 90%, full), a customSizes key, or a CSS length ('400px', '60%', '30rem')
+ * @property {boolean} [closeOnSave=false] - Await schema onSave and close on success
+ * @property {string} [errorText] - Retry message after a rejected action
+ * @property {(error: unknown, panel: SlideoverInstance) => void} [onActionError]
  * @property {boolean} [resizable=true] - Drag or keyboard-resize from the inner edge
  * @property {string} [resizeKey] - Stable storage key for a preferred width/height
  * @property {number} [minResizeSize] - Minimum pixels (280 width, 160 height), bounded by viewport
@@ -8022,13 +8026,13 @@ class Pillbox extends Component {
  * @property {boolean} [returnFocus=true] - Closing puts focus back where it was
  * @property {((slideover: SlideoverInstance) => boolean|void)|null} [onBeforeOpen] - Return false to keep it closed
  * @property {((slideover: SlideoverInstance) => void)|null} [onOpen]
- * @property {((slideover: SlideoverInstance) => boolean|void)|null} [onBeforeClose] - Return false to keep it open
+ * @property {((slideover: SlideoverInstance) => boolean|void|Promise<boolean|void>)|null} [onBeforeClose] - Return false to keep it open
  * @property {((slideover: SlideoverInstance) => void)|null} [onClose] - Closing (before the animation)
  * @property {((slideover: SlideoverInstance) => void)|null} [onClosed] - After the close animation
  */
 /**
  * Options for `E.slideover({...})` / `Slideover.create()`: a new panel at the end of `<body>`.
- * @typedef {SlideoverOptions & {schema?: object, data?: Record<string, any>, onSave?: (formData: Record<string, any>, form: any, slideover: SlideoverInstance) => void}} SlideoverCreateOptions
+ * @typedef {SlideoverOptions & {schema?: object, data?: Record<string, any>, onSave?: (formData: Record<string, any>, form: any, slideover: SlideoverInstance) => any}} SlideoverCreateOptions
  */
 /**
  * @typedef {Slideover} SlideoverInstance
@@ -8039,17 +8043,12 @@ class Pillbox extends Component {
 class Slideover extends Component {
     static componentName = 'slideover';
 
-    /**
-     * Open slideovers, oldest first. Escape closes only the last one: every
-     * open slideover listens on document, so without this one key press
-     * closed the whole stack.
-     */
+    // Keep the historical list for callers inspecting open slideovers.
     static _stack = [];
 
-    /** The top-most slideover that is still open and on the page. */
     static _top() {
         Slideover._prune();
-        return Slideover._stack[Slideover._stack.length - 1] || null;
+        return Slideover._stack.at(-1) || null;
     }
 
     /** Drop slideovers that were closed or taken off the page without close(). */
@@ -8105,8 +8104,8 @@ class Slideover extends Component {
         // An explicit trapFocus traps even without a backdrop.
         this._trapAsked = !!options && Object.prototype.hasOwnProperty.call(options, 'trapFocus')
             && options.trapFocus !== false && options.trapFocus !== 'false';
-        this._originalBodyOverflow = null;
-        this._keydownHandler = null;
+        this._cycle = 0;
+        this._addedAttrs = [];
         this._init();
     }
 
@@ -8124,9 +8123,18 @@ class Slideover extends Component {
 
         // Ensure the element has proper structure
         el.classList.add('dm-slideover');
+        const attr = (name, value) => {
+            if (el.hasAttribute(name)) return;
+            el.setAttribute(name, value);
+            this._addedAttrs.push(name);
+        };
+        attr('role','dialog');
+        if (opts.backdrop) attr('aria-modal','true');
+        const title = el.querySelector('.dm-slideover-title')?.textContent || opts.title;
+        if (title && !el.hasAttribute('aria-labelledby')) attr('aria-label', title);
         el.style.position = 'fixed';
         el.style.top = '0';
-        el.style.height = '100vh';
+        el.style.height = this._viewportHeight();
         el.style.backgroundColor = 'var(--dm-surface, #fff)';
         el.style.boxShadow = this._getBoxShadow();
         el.style.zIndex = '9999';
@@ -8137,6 +8145,15 @@ class Slideover extends Component {
         this._applyPosition();
         this._applySize();
         this._applyAnimation();
+    }
+
+    _viewportHeight() {
+        return globalThis.CSS?.supports?.('height','100dvh') ? '100dvh' : '100vh';
+    }
+
+    _duration() {
+        return this.options.animation && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ? Math.max(0, Number(this.options.animationDuration) || 0) : 0;
     }
 
     _applyPosition() {
@@ -8153,7 +8170,7 @@ class Slideover extends Component {
                 el.style.top = '0';
                 el.style.bottom = '0';
                 el.style.width = this._getSizeValue();
-                el.style.height = '100vh';
+                el.style.height = this._viewportHeight();
                 break;
             case 'right':
                 el.style.right = '-100%';
@@ -8161,7 +8178,7 @@ class Slideover extends Component {
                 el.style.top = '0';
                 el.style.bottom = '0';
                 el.style.width = this._getSizeValue();
-                el.style.height = '100vh';
+                el.style.height = this._viewportHeight();
                 break;
             case 'top':
                 el.style.top = '-100%';
@@ -8219,8 +8236,8 @@ class Slideover extends Component {
     }
 
     _applyAnimation() {
-        if (this.options.animation) {
-            this.element.style.transition = `all ${this.options.animationDuration}ms ease`;
+        if (this._duration()) {
+            this.element.style.transition = `all ${this._duration()}ms ease`;
         } else {
             this.element.style.transition = 'none';
         }
@@ -8251,17 +8268,6 @@ class Slideover extends Component {
             }
         }
 
-        // Handle keyboard events
-        this._keydownHandler = (e) => {
-            if (this._isOpen && this.options.keyboard && e.key === 'Escape') {
-                // Only the top-most open slideover answers Escape; a top one
-                // with closeOnEscape: false keeps the ones beneath open too.
-                if (Slideover._top() !== this) return;
-                if (this.options.closeOnEscape) {
-                    this.close();
-                }
-            }
-        };
     }
 
     _createBackdrop() {
@@ -8274,11 +8280,11 @@ class Slideover extends Component {
             top: 0;
             left: 0;
             width: 100vw;
-            height: 100vh;
+            height: ${this._viewportHeight()};
             background-color: rgba(0, 0, 0, 0.5);
             z-index: 9998;
             display: none;
-            transition: opacity ${this.options.animationDuration}ms ease;
+            transition: opacity ${this._duration()}ms ease;
             opacity: 0;
         `;
 
@@ -8292,20 +8298,14 @@ class Slideover extends Component {
     _showBackdrop() {
         if (!this._backdrop) return;
         this._backdrop.style.display = 'block';
+        const cycle = this._cycle;
         requestAnimationFrame(() => {
-            // destroy() in the same frame takes the backdrop away
-            if (this._backdrop) this._backdrop.style.opacity = '1';
+            if (cycle === this._cycle && this._backdrop) this._backdrop.style.opacity = '1';
         });
     }
 
     _hideBackdrop() {
-        if (!this._backdrop) return;
-        this._backdrop.style.opacity = '0';
-        setTimeout(() => {
-            if (this._backdrop) {
-                this._backdrop.style.display = 'none';
-            }
-        }, this.options.animationDuration);
+        if (this._backdrop) this._backdrop.style.opacity = '0';
     }
 
     _getOpenPosition() {
@@ -8327,7 +8327,7 @@ class Slideover extends Component {
      * @returns {this}
      */
     open() {
-        if (this._isOpen) return this;
+        if (this._isOpen || this._destroyed) return this;
 
         const el = this.element;
         if (!el) return this;
@@ -8338,9 +8338,11 @@ class Slideover extends Component {
             this._createBackdrop();
         }
 
-        // Store original body overflow and prevent scrolling
-        this._originalBodyOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
+        clearTimeout(this._closeTimer);
+        this._closeTimer = null;
+        const cycle = ++this._cycle;
+        this._isOpen = true;
+        enterPanel(this, true);
 
         // Show backdrop
         this._showBackdrop();
@@ -8351,26 +8353,23 @@ class Slideover extends Component {
 
         // Apply open position with animation
         const openPos = this._getOpenPosition();
-        requestAnimationFrame(() => {
-            Object.assign(el.style, openPos);
-        });
+        if (this._duration()) {
+            requestAnimationFrame(() => {
+                if (cycle === this._cycle) Object.assign(el.style, openPos);
+            });
+        } else Object.assign(el.style, openPos);
 
-        // Add keyboard event listener
-        if (this.options.keyboard) {
-            document.addEventListener('keydown', this._keydownHandler);
-        }
-
-        this._isOpen = true;
         Slideover._removeFromStack(this);
         Slideover._stack.push(this);
         this._startTrap();
 
         // Call onOpen callback after animation
-        setTimeout(() => {
+        this._openTimer = setTimeout(() => {
+            if (cycle !== this._cycle) return;
             this._fire('open', this);
             // Create form if schema exists and form hasn't been created yet
-            this._createForm();
-        }, this.options.animationDuration);
+            if (cycle === this._cycle) this._createForm();
+        }, this._duration());
 
         return this;
     }
@@ -8422,7 +8421,6 @@ class Slideover extends Component {
         }
 
         try {
-            console.log('📝 Creating Forma form with schema:', this._schema);
 
             // Convert Forma schema format to Domma forms format
             let formSchema = this._schema;
@@ -8436,8 +8434,10 @@ class Slideover extends Component {
                             label: fieldDef.label,
                             required: fieldDef.required || false,
                             default: fieldDef.defaultValue,
-                            min: fieldDef.validation?.minLength,
-                            max: fieldDef.validation?.maxLength,
+                            min: fieldDef.min,
+                            max: fieldDef.max,
+                            minLength: fieldDef.validation?.minLength,
+                            maxLength: fieldDef.validation?.maxLength,
                             pattern: fieldDef.validation?.pattern ? new RegExp(fieldDef.validation.pattern) : undefined,
                             options: fieldDef.options,
                             formConfig: {
@@ -8445,25 +8445,25 @@ class Slideover extends Component {
                                 hint: fieldDef.help,
                                 rows: fieldDef.rows,
                                 accept: fieldDef.accept,
-                                multiple: fieldDef.multiple
+                                multiple: fieldDef.multiple,
+                                ...fieldDef.formConfig
                             }
                         };
                     }
                 }
-                console.log('📝 Converted schema:', formSchema);
             }
 
             // Enhanced form options for better styling
             const formOptions = {
                 onSubmit: (formData, formInstance) => {
-                    console.log('📝 Schema form submitted:', formData);
                     if (this._onSave) {
-                        this._onSave(formData, formInstance, this);
+                        const save = () => this._onSave(formData, formInstance, this);
+                        if (this.options.closeOnSave) this.runAction(save, true);
+                        else save();
                     }
                     return false; // Prevent default form submission
                 },
                 onCancel: () => {
-                    console.log('📝 Schema form cancelled');
                     this.close();
                 },
                 // Better form styling
@@ -8485,9 +8485,7 @@ class Slideover extends Component {
             this._formaForm = window.Domma.forms.create(formSchema, this._data || {}, formOptions);
 
             // Render form into the schema container
-            this._formaForm.renderTo('#schema-form-container');
-
-            console.log('📝 Forma form created and rendered successfully');
+            this._formaForm.renderTo(this.element.querySelector('[data-schema-form]'));
         } catch (error) {
             console.error('📝 Failed to create Forma form:', error);
             // Fallback to basic content
@@ -8507,31 +8505,32 @@ class Slideover extends Component {
 
         const el = this.element;
         if (!el) return this;
-        if (!this._mayClose(this)) return this;
+        requestClose(this, () => this._finishClose());
+        return this;
+    }
+
+    /** @private */
+    _finishClose() {
+        const el = this.element;
+        this._isOpen = false;
+        ++this._cycle;
+        clearTimeout(this._openTimer);
+        leavePanel(this);
+        Slideover._removeFromStack(this);
 
         // Let go of focus first, so focus an onClose handler places is not pulled back.
         this._stopTrap();
         this._resize?.cancel();
 
-        // Call onClose callback
+        // Preserve the closing callback's access to the mounted form.
         this._fire('close', this);
+        if (this._isOpen) return;
 
         // Hide slideover with animation
         this._applyPosition(); // Reset to closed position
 
         // Hide backdrop
         this._hideBackdrop();
-
-        // Restore body overflow
-        if (this._originalBodyOverflow !== null) {
-            document.body.style.overflow = this._originalBodyOverflow;
-        }
-
-        // Remove keyboard event listener
-        if (this._keydownHandler) {
-            document.removeEventListener('keydown', this._keydownHandler);
-        }
-        Slideover._removeFromStack(this);
 
         // Clean up form if it exists
         if (this._formaForm) {
@@ -8541,7 +8540,7 @@ class Slideover extends Component {
                 }
                 this._formaForm = null;
                 // Clear form container
-                const formContainer = el.querySelector('#schema-form-container');
+                const formContainer = el.querySelector('[data-schema-form]');
                 if (formContainer) {
                     formContainer.innerHTML = '';
                 }
@@ -8550,15 +8549,30 @@ class Slideover extends Component {
             }
         }
 
-        // Hide element after animation
-        setTimeout(() => {
+        this._closeTimer = setTimeout(() => {
+            this._closeTimer = null;
             el.style.display = 'none';
-            this._isOpen = false;
-
-            // Call onClosed callback
+            if (this._backdrop) this._backdrop.style.display = 'none';
             this._fire('closed', this);
-        }, this.options.animationDuration);
+        }, this._duration());
+    }
 
+    /**
+     * Run a guarded task, optionally closing on success.
+     * @param {(panel:this) => any} task - Return false to stay open
+     * @param {boolean} [close=false]
+     * @returns {Promise<boolean>} whether the task succeeded
+     */
+    runAction(task, close = false) { return runAction(this, task, close); }
+
+    /** Whether a guard or action is pending. */
+    isBusy() { return !!this._pending; }
+
+    /** Restore the configured size and clear the remembered dimension. */
+    resetSize() {
+        this._resize?.clear();
+        this._applySize();
+        if (this._isOpen) this._resize?.apply();
         return this;
     }
 
@@ -8601,6 +8615,8 @@ class Slideover extends Component {
      * @returns {this}
      */
     setTitle(title) {
+        this.options.title = title;
+        if (this._addedAttrs.includes('aria-label')) this.element.setAttribute('aria-label', title || 'Panel');
         const titleEl = this.element.querySelector('.dm-slideover-header .dm-slideover-title');
         if (titleEl) {
             titleEl.textContent = title;
@@ -8648,7 +8664,10 @@ class Slideover extends Component {
         this.element.style.boxShadow = this._getBoxShadow();
         this._applyPosition();
         this._resize=attachSlideoverResize(this.element,()=>this.options);
-        if(this._isOpen)this._resize?.apply();
+        if (this._isOpen) {
+            Object.assign(this.element.style, this._getOpenPosition());
+            this._resize?.apply();
+        }
         return this;
     }
 
@@ -8656,9 +8675,25 @@ class Slideover extends Component {
      * @returns {void}
      */
     destroy() {
+        if (this._destroyed) return;
+        this._destroyed = true;
+        cancelAction(this);
         this._resize?.destroy();
         this._resize=null;
         this._forcedClose();
+        if (this._isOpen) this._finishClose();
+        ++this._cycle;
+        clearTimeout(this._openTimer);
+        if (this._closeTimer != null) {
+            clearTimeout(this._closeTimer);
+            this._closeTimer = null;
+            this._fire('closed', this);
+        }
+        if (this.element) {
+            this.element.style.display = 'none';
+            for (const name of this._addedAttrs) this.element.removeAttribute(name);
+        }
+        leavePanel(this);
 
         // Remove backdrop
         if (this._backdrop) {
@@ -8666,10 +8701,6 @@ class Slideover extends Component {
             this._backdrop = null;
         }
 
-        // Remove keyboard handler
-        if (this._keydownHandler) {
-            document.removeEventListener('keydown', this._keydownHandler);
-        }
         Slideover._removeFromStack(this);
         if (this._trap) {
             this._trap.destroy();
@@ -8681,6 +8712,7 @@ class Slideover extends Component {
         }
 
         super.destroy();
+        if (this._factoryMade) this.element.remove();
     }
 
     // Static factory method for creating slideover with content or schema
@@ -8724,7 +8756,7 @@ class Slideover extends Component {
             html += '<div class="container-fluid p-4">';
             html += '<div class="card">';
             html += '<div class="card-body p-4">';
-            html += '<div class="row g-3" id="schema-form-container"></div>';
+            html += '<div class="row g-3" data-schema-form></div>';
             html += '</div>';
             html += '</div>';
             html += '</div>';
@@ -8734,6 +8766,9 @@ class Slideover extends Component {
         html += '</div>';
 
         slideover.innerHTML = html;
+        if (schema && !document.getElementById('schema-form-container')) {
+            slideover.querySelector('[data-schema-form]').id = 'schema-form-container';
+        }
         document.body.appendChild(slideover);
 
         // If content is an element, append it properly
@@ -8744,6 +8779,7 @@ class Slideover extends Component {
         }
 
         const instance = new Slideover(slideover, options);
+        instance._factoryMade = true;
 
         // Store schema and data for form creation on open
         instance._schema = schema;

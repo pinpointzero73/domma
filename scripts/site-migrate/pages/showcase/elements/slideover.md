@@ -8,6 +8,37 @@ sortOrder: 50
 
 [hero title="Slideover" tagline="Panel overlays that slide from screen edges, maintaining spatial context for filters, forms, and navigation" align="center"][/hero]
 
+## Slideover builder
+
+Try each edge, edit a field and open a modal above the panel. Escape dismisses the top panel first.
+
+[showcase-demo id="showcase/elements/slideover/builder" title="Slideover builder" /]
+
+### Protect edits
+
+```js
+function openEditor(form, dirty, save) {
+    const panel = E.slideover({
+        title: 'Edit contact',
+        content: form,
+        onBeforeClose: () => !dirty() || E.confirm('Discard changes?')
+    });
+    form.onsubmit = event => {
+        event.preventDefault();
+        panel.runAction(() => save(new FormData(form)), true);
+    };
+    return panel.open();
+}
+```
+
+Have `save` clear the dirty flag on success so the guard can allow the close. For a schema form, set `closeOnSave: true` to await `onSave` and close after success. By default the application controls when the panel closes.
+
+Drag the inner edge or focus the handle and use the arrow keys along its axis. Shift takes larger steps. Home and End select the limits. Double-click the handle or call `resetSize()` to restore the configured size.
+
+### Pending work and errors
+
+`onBeforeClose` can return a boolean or a promise. Return `false` to stay open. While a guard or `runAction(task, close)` is pending, `isBusy()` returns true and the panel blocks duplicate actions and dismissal. Set a timeout on network requests so the user can retry. A rejected promise keeps edits in place, shows `errorText` and calls `onActionError`. Use `destroy()` for unconditional teardown.
+
 ## Overview
 
 Slideovers are panel overlays that slide in from the edge of the screen, providing contextual information or actions without completely obscuring the main content. Unlike modals which appear in the center, slideovers maintain spatial context and are ideal for secondary tasks, filters, or navigation.
@@ -334,6 +365,12 @@ Domma.elements.slideover(selector, options)
 | `closable` | Boolean | true | Show close button |
 | `closeIcon` | String | 'x' | Icon name for close button |
 | `customSizes` | Object | {} | Custom size definitions |
+| `resizable` | Boolean | true | Allow pointer and keyboard resizing |
+| `resizeKey` | String | automatic | Custom storage key for the panel size |
+| `onBeforeClose` | Function | null | Return false or resolve to false to cancel |
+| `closeOnSave` | Boolean | false | Await schema onSave and close on success |
+| `errorText` | String | built in | Message after a rejected operation |
+| `onActionError` | Function | null | Receives the error and panel |
 | `onOpen` | Function | null | Callback when slideover opens |
 | `onClose` | Function | null | Callback when slideover starts closing |
 | `onClosed` | Function | null | Callback when slideover fully closed |
@@ -351,6 +388,9 @@ Domma.elements.slideover(selector, options)
 | `setTitle(title)` | this | Updates the slideover title |
 | `setContent(content)` | this | Updates the slideover content (string or element) |
 | `setSize(size)` | this | Changes the slideover size |
+| `runAction(task, close)` | Promise | Run once and optionally request close on success |
+| `isBusy()` | Boolean | Check for a pending action or guard |
+| `resetSize()` | this | Clear the stored size and restore the configured size |
 | `setPosition(position)` | this | Changes the slideover position |
 | `destroy()` | void | Destroys the slideover and cleans up |
 [/table]
