@@ -1,3 +1,10 @@
+### v1.12.0 - Accordions (2026-12-17)
+
+- Keep nested sections independent and prevent unfinished animations from reopening closed panels.
+- Navigate with Up, Down, Home and End. Respect reduced motion and keep collapsed controls out of the tab order.
+- Add optional bulk controls, remembered sections and on-demand loading with cancellation and retry. Existing selection defaults, method behaviour and toggle callbacks stay in place.
+- Include updated types and an interactive Accordion builder.
+
 ### v1.11.0 - Dropdowns, Context Menus and Tabs (2026-12-17)
 
 - Add optional search across nested dropdown choices and multiple selection with checked items. Keep existing single-select values and callbacks.

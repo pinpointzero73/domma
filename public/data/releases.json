@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.12.0",
+      "title": "Accordions",
+      "description": "Try the [Accordion builder](/showcase/elements/accordion) to explore nested sections, remember open panels and retry a failed load. Switch between single and multiple expansion and copy the JavaScript for your settings.",
+      "date": "2026-12-17"
+    },
+    {
       "year": "v1.11.0",
       "title": "Dropdowns, Context Menus and Tabs",
       "description": "Try the [Dropdown builder](/showcase/elements/dropdown) to search nested choices and select several topics without reopening the menu. Use the [Context menu builder](/showcase/elements/context-menu) to explore file actions by keyboard, mouse or touch.\n\nExplore the [Tabs builder](/showcase/elements/tabs). Try a scrolling strip, wrapped labels or a vertical list. Remember your selection, load panels on demand and retry a failed request without leaving the tab.",
@@ -745,5 +751,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.11.0"
+  "latestVersion": "v1.12.0"
 }
