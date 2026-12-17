@@ -3,6 +3,8 @@
  * DataTable-like functionality
  */
 
+import {workbook} from './table-xlsx.js';
+import {tableTools, decorateHeader, mountViewport, captureFocus, restoreFocus} from './table-controls.js';
 import {utils} from './utils.js';
 import {icons} from './icons.js';
 import {storage} from './storage.js';
@@ -14,16 +16,17 @@ import {escapeHtml} from './escape.js';
 
 /** @typedef {'single'|'multiple'} SelectionMode */
 
-/** @typedef {'csv'|'json'|'excel'} ExportFormat Formats `download()` writes (anything else is written as JSON). */
+/** @typedef {'auto'|'page'|'selected'|'filtered'|'all'} ExportScope */
+/** @typedef {'csv'|'json'|'excel'|'xlsx'} ExportFormat Formats `download()` writes (anything else is written as JSON). */
 
-/** @typedef {'copy'|'text'|'csv'|'excel'|'json'} TableExportOption Buttons the export panel can show ('copy' is an alias of 'text'). */
+/** @typedef {'copy'|'text'|'csv'|'excel'|'xlsx'|'json'} TableExportOption Buttons the export panel can show ('copy' is an alias of 'text'). */
 
-/** @typedef {'sort'|'filter'|'page'|'select'|'edit'|'render'} TableEventType */
+/** @typedef {'sort'|'filter'|'page'|'select'|'edit'|'render'|'export'} TableEventType */
 
 /**
  * Column filter operators. Text comparisons are case-insensitive; 'between' takes `[min, max]`,
  * 'in' takes an array of values. An unknown operator compares as 'equals'.
- * @typedef {'equals'|'contains'|'startsWith'|'endsWith'|'gt'|'lt'|'gte'|'lte'|'between'|'in'} FilterOperator
+ * @typedef {'equals'|'contains'|'startsWith'|'endsWith'|'gt'|'lt'|'gte'|'lte'|'between'|'in'|'range'} FilterOperator
  */
 
 /**
@@ -37,6 +40,10 @@ import {escapeHtml} from './escape.js';
  * @property {string|number} [width] - Column width; a number is pixels
  * @property {(value: any, row: TableRow, index: number) => string} [render] - Cell HTML (set as innerHTML)
  * @property {any[]} [filterOptions] - Stored on the column for custom filter UIs
+ * @property {'text'|'number'|'date'|'checkbox'|'select'} [editor]
+ * @property {(value:any,row:TableRow)=>boolean|string|void} [validate]
+ * @property {'sum'|'count'|'avg'|'min'|'max'} [aggregate]
+ * @property {boolean} [pinned]
  * @property {boolean} [visible] - false starts the column hidden
  */
 
@@ -52,6 +59,10 @@ import {escapeHtml} from './escape.js';
  * @property {((value: any, row: TableRow, index: number) => string)|null} render
  * @property {any[]|null} filterOptions
  * @property {boolean} visible
+ * @property {ColumnDefinition['editor']} [editor]
+ * @property {ColumnDefinition['validate']} [validate]
+ * @property {ColumnDefinition['aggregate']} [aggregate]
+ * @property {boolean} [pinned]
  */
 
 /**
@@ -102,7 +113,7 @@ import {escapeHtml} from './escape.js';
  * @property {TableRow} row
  * @property {string} column
  * @property {any} oldValue
- * @property {string} newValue
+ * @property {any} newValue
  */
 
 /**
@@ -117,7 +128,7 @@ import {escapeHtml} from './escape.js';
 /**
  * What an event callback receives: sort -> TableSortEvent, filter -> TableFilterEvent,
  * page -> PageInfo, select -> the selected rows, edit -> TableEditEvent, render -> the table.
- * @typedef {TableSortEvent|TableFilterEvent|PageInfo|TableRow[]|TableEditEvent|TableInstance} TableEventData
+ * @typedef {TableSortEvent|TableFilterEvent|PageInfo|TableRow[]|TableEditEvent|TableInstance|TableExportEvent} TableEventData
  */
 
 /**
@@ -144,7 +155,32 @@ import {escapeHtml} from './escape.js';
  */
 
 /**
+ * @typedef {{label:string, action:(rows:TableRow[], table:TableInstance)=>void}} TableAction
+ * @typedef {{page:number,pageSize:number,sorts:SortState[],filters:FilterState[],search:string,regex:boolean,signal:AbortSignal}} TableQuery
+ */
+/**
  * @typedef {object} TableOptions
+ * @property {(query:TableQuery)=>Promise<{rows:TableRow[],total:number}>} [dataSource]
+ * @property {(error:unknown)=>void} [onError]
+ * @property {boolean} [virtual] - Local fixed-height rows, without groups or details
+ * @property {number} [height] - Viewport pixels
+ * @property {number} [rowHeight]
+ * @property {boolean} [stickyHeader]
+ * @property {boolean} [reorderable]
+ * @property {'compact'|'comfortable'|'spacious'} [density]
+ * @property {boolean} [mobileCards]
+ * @property {string} [groupBy]
+ * @property {(row:TableRow)=>string|Node} [detail]
+ * @property {TableAction[]} [rowActions]
+ * @property {TableAction[]} [bulkActions]
+ * @property {boolean} [contextMenu]
+ * @property {boolean} [filterPanel]
+ * @property {boolean} [highlight]
+ * @property {boolean} [savedViews]
+ * @property {number} [undoLimit]
+ * @property {boolean} [printable]
+ * @property {string} [emptyText]
+ * @property {boolean} [exportScopes]
  * @property {TableRow[]} [data] - Initial data
  * @property {Array<ColumnDefinition|string>} [columns] - Column definitions
  * @property {string} [rowKey] - Row identity field for select / update / remove (default 'id')
@@ -181,7 +217,7 @@ import {escapeHtml} from './escape.js';
  * @property {((event: TableSortEvent) => void)|null} [onSort]
  * @property {((event: TableFilterEvent) => void)|null} [onFilter]
  * @property {((info: PageInfo) => void)|null} [onPageChange]
- * @property {((selected: TableRow[]) => void)|null} [onSelect]
+ * @property {((selected: TableRow[], indices: number[]) => void)|null} [onSelect]
  * @property {((event: TableEditEvent) => void)|null} [onEdit]
  * @property {((table: TableInstance) => void)|null} [onRender]
  * @property {((event: TableExportEvent) => void)|null} [onExport]
@@ -231,6 +267,10 @@ export class TableInstance {
             data: [],
             columns: [],
             rowKey: 'id',
+            undoLimit: 10,
+            density: 'comfortable',
+            rowHeight: 44,
+            height: 400,
 
             // Sorting
             sortable: true,
@@ -317,11 +357,24 @@ export class TableInstance {
         };
 
         // State
-        this._originalData = [...this.options.data];
-        this._data = [...this.options.data];
+        this._data = this._originalData = [...(this.options.data || [])];
+        this._indexRows();
+        this._history = [];
+        this._dirty = new Set();
+        this._expanded = new Set();
+        this._controls = [];
+        this._scrollTop = 0;
+        this._total = 0;
+        this._scope = 'auto';
+        this._destroyed = false;
+        this.ready = Promise.resolve();
+        this._virtual = this.options.virtual && !this.options.dataSource &&
+            !this.options.detail && !this.options.groupBy && !this.options.mobileCards;
+        if (this._virtual) this.options.pagination = false;
+        if (this.options.dataSource) this.options.pagination = true;
         this._filteredData = [...this._data];
         this._currentPage = 1;
-        this._pageSize = this.options.pageSize;
+        this._pageSize = Math.max(1, Math.floor(Number(this.options.pageSize) || 10));
         this._sorts = [];
         this._filters = [];
         this._searchQuery = '';
@@ -336,8 +389,9 @@ export class TableInstance {
         // Normalize columns
         /** @type {TableColumn[]} @private */
         this._columns = this.options.columns.map(col => ({
-            key: col.key || col,
-            title: col.title || col.key || col,
+            ...(typeof col === 'object' ? col : {}),
+            key: col.key || col.field || col,
+            title: col.title || col.key || col.field || col,
             sortable: col.sortable !== false && this.options.sortable,
             filterable: col.filterable !== false,
             editable: col.editable || false,
@@ -360,12 +414,11 @@ export class TableInstance {
         if (!this.element) return;
 
         // Apply default sort if specified
-        if (this.options.defaultSort) {
+        if (this.options.defaultSort && !this._sorts.length) {
             this._sorts = [this.options.defaultSort];
         }
 
-        // Initial render
-        this.render();
+        this._query();
     }
 
     // ============================================
@@ -454,119 +507,216 @@ export class TableInstance {
     // Data Management
     // ============================================
 
+    /** Resolve identity independently of array position. Ambiguous keys never target a neighbour. */
+    _indexRows() {
+        this._byKey = new Map();
+        const key = this.options.rowKey;
+        this._positions = new Map();
+        this._data.forEach((row, i) => {
+            this._positions.set(row, i);
+            const id = row[key];
+            if (id != null) this._byKey.set(id, this._byKey.has(id) ? -1 : i);
+        });
+    }
+
+    _id(row) {
+        const id = row[this.options.rowKey];
+        return this._byKey.get(id) >= 0 ? id : row;
+    }
+
+    _indexById(id) {
+        return this._positions.has(id)
+            ? this._positions.get(id)
+            : this._byKey.get(typeof id === 'object' && id !== null ? id[this.options.rowKey] : id) ?? -1;
+    }
+
+    _findRowIndex(identifier) {
+        if (typeof identifier !== 'number') return this._indexById(identifier);
+        return Number.isInteger(identifier) && identifier >= 0 && identifier < this._data.length ? identifier : -1;
+    }
+
+    _replace(rows, preserve = false) {
+        const previous = this._selected;
+        this._data = this._originalData = [...rows];
+        this._indexRows();
+        this._selected = new Set(preserve ? rows.map(r => this._id(r)).filter(id => previous.has(id)) : []);
+        this._expanded.clear();
+        this._editingCell = null;
+        this._dirty.clear();
+        this._history = [];
+        this._loading = false;
+        this._error = null;
+    }
+
     /**
-     * Replace the data (ends a loadingSkeleton state) and go to page 1.
+     * Replace records and retain selection for surviving unique keys.
      * @param {TableRow[]} data
-     * @returns {this}
      */
     setData(data) {
-        this._loading = false;
-        this._originalData = [...data];
-        this._data = [...data];
-        this._applyFiltersAndSort();
+        clearTimeout(this._searchTimer);
+        this._request?.abort();
+        this._replace(data, true);
+        this._scrollTop = 0;
         this._currentPage = 1;
-        this.render();
-        return this;
+        return this._local();
     }
 
     /**
-     * Rows on the current page (filtered and sorted).
+     * Read the records on the current page.
      * @returns {TableRow[]}
      */
-    getData() {
-        return [...this._getPageData()];
-    }
+    getData() { return [...this._getPageData()]; }
 
     /**
-     * Show (or hide) skeleton rows in place of the body - for a reload. The
-     * first setData() or addRow() turns it off again.
-     * @param {boolean} [on=true]
-     * @returns {this}
+     * Show or hide skeleton rows during a reload.
+     * @param {boolean} [on]
      */
     setLoading(on = true) {
-        this._loading = !!on;
-        this.render();
-        return this;
+        this._loading = on;
+        return this.render();
     }
 
     /**
-     * Whether skeleton rows are showing.
+     * Check whether skeleton rows are showing.
      * @returns {boolean}
      */
-    isLoading() {
-        return this._loading;
-    }
-
+    isLoading() { return this._loading; }
     /**
-     * Every row that passes the search and filters, sorted.
+     * Read all matching records in their current sort order.
      * @returns {TableRow[]}
      */
-    getFilteredData() {
-        return [...this._filteredData];
-    }
-
+    getFilteredData() { return [...this._filteredData]; }
     /**
-     * The data as given, unfiltered and unsorted.
+     * Read the current records in source order.
      * @returns {TableRow[]}
      */
-    getOriginalData() {
-        return [...this._originalData];
-    }
+    getOriginalData() { return [...this._originalData]; }
 
-    /**
-     * Append a row (ends a loadingSkeleton state).
-     * @param {TableRow} rowData
-     * @returns {this}
-     */
-    addRow(rowData) {
+    // One immutable replacement and one render per batch. Remap local selection by
+    // object reference even when a key is edited, duplicated or removed.
+    _mutate(changes, additions = []) {
+        if (!changes.size && !additions.length) return this;
+        const before = this._data;
+        const selected = this._selected;
+        const history = {before, selected: new Set(selected), dirty: new Set(this._dirty)};
+        const keep = [];
+        const rows = [];
+        before.forEach((row, i) => {
+            const next = changes.has(i) ? changes.get(i) : row;
+            if (next !== row) this._dirty.delete(row);
+            if (!next) return;
+            if (next !== row) this._dirty.add(next);
+            if (selected.has(this._id(row))) keep.push(next);
+            rows.push(next);
+        });
+        additions.forEach(row => { rows.push(row); this._dirty.add(row); });
+        if (this.options.undoLimit > 0) {
+            this._history.push(history);
+            if (this._history.length > this.options.undoLimit) this._history.shift();
+        }
+        this._data = this._originalData = rows;
+        this._indexRows();
+        this._selected = new Set(keep.map(row => this._id(row)));
         this._loading = false;
-        this._originalData.push(rowData);
-        this._data.push(rowData);
-        this._applyFiltersAndSort();
-        this.render();
+        this._editingCell = null;
+        this._expanded.clear();
+        this._local();
+        if (selected.size !== this._selected.size) this._notifySelection();
         return this;
     }
 
     /**
-     * Merge values into a row.
-     * @param {number|string} identifier - Index in the original data (a number), or the row's `rowKey` value
+     * Append a record.
+     * @param {TableRow} row
+     */
+    addRow(row) { return this.addRows([row]); }
+    /**
+     * Append several records in one operation.
+     * @param {TableRow[]} rows
+     */
+    addRows(rows) { return this._mutate(new Map(), rows); }
+
+    /** Numbers remain original indices. Use updateRowById for numeric keys.
+     * @param {number|string} identifier
      * @param {Partial<TableRow>} rowData
+     * @param {boolean} [replace]
+     */
+    updateRow(identifier, rowData, replace = false) {
+        const i = this._findRowIndex(identifier);
+        return i < 0 ? this : this._mutate(new Map([[i, replace ? rowData : {...this._data[i], ...rowData}]]));
+    }
+
+    /**
+     * Update a record by its unique key.
+     * @param {number|string} id
+     * @param {TableRow} values
+     */
+    updateRowById(id, values) { return this.updateRows([{id, values}]); }
+
+    /** Entries identify rows by rowKey, never by position.
+     * @param {Array<{id:number|string|TableRow, values:TableRow}>} entries */
+    updateRows(entries) {
+        const changes = new Map();
+        for (const {id, values} of entries) {
+            const i = this._indexById(id);
+            if (i >= 0) changes.set(i, {...(changes.get(i) || this._data[i]), ...values});
+        }
+        return this._mutate(changes);
+    }
+
+    /** @param {number|string} identifier Original index or string key. */
+    removeRow(identifier) {
+        const i = this._findRowIndex(identifier);
+        return i < 0 ? this : this._mutate(new Map([[i, null]]));
+    }
+
+    /**
+     * Remove a record by its unique key.
+     * @param {string|number} id
+     */
+    removeRowById(id) { return this.removeRows([id]); }
+
+    /**
+     * Remove a batch by keys or row objects.
+     * @param {Array<string|number|TableRow>} ids
+     */
+    removeRows(ids) {
+        const changes = new Map();
+        for (const id of ids) {
+            const i = this._indexById(id);
+            if (i >= 0) changes.set(i, null);
+        }
+        return this._mutate(changes);
+    }
+
+    /**
+     * Undo the most recent local data change.
      * @returns {this}
      */
-    updateRow(identifier, rowData) {
-        const index = this._findRowIndex(identifier);
-        if (index !== -1) {
-            this._originalData[index] = {...this._originalData[index], ...rowData};
-            this._data[index] = {...this._data[index], ...rowData};
-            this._applyFiltersAndSort();
-            this.render();
-        }
+    undo() {
+        const prior = this._history.pop();
+        if (!prior) return this;
+        this._data = this._originalData = prior.before;
+        this._selected = prior.selected;
+        this._expanded.clear();
+        this._dirty = prior.dirty;
+        this._indexRows();
+        this._editingCell = null;
+        this._local();
+        this._notifySelection();
         return this;
     }
 
     /**
-     * @param {number|string} identifier - Index in the original data (a number), or the row's `rowKey` value
+     * Read added and changed records since the last save.
+     * @returns {TableRow[]}
+     */
+    getDirtyRows() { return [...this._dirty]; }
+    /**
+     * Clear dirty indicators and undo history after saving.
      * @returns {this}
      */
-    removeRow(identifier) {
-        const index = this._findRowIndex(identifier);
-        if (index !== -1) {
-            this._originalData.splice(index, 1);
-            this._data.splice(index, 1);
-            this._applyFiltersAndSort();
-            this.render();
-        }
-        return this;
-    }
-
-    /** @private */
-    _findRowIndex(identifier) {
-        const key = this.options.rowKey;
-        if (typeof identifier === 'number') {
-            return identifier;
-        }
-        return this._originalData.findIndex(row => row[key] === identifier);
-    }
+    markClean() { this._dirty.clear(); this._history = []; return this.render(); }
 
     // ============================================
     // Sorting
@@ -580,8 +730,7 @@ export class TableInstance {
      */
     sort(column, direction = 'asc') {
         this._sorts = [{column, direction}];
-        this._applyFiltersAndSort();
-        this.render();
+        this._query();
         this._saveSettings();
         if (this.options.onSort) {
             this.options.onSort({column, direction, sorts: this._sorts});
@@ -596,8 +745,7 @@ export class TableInstance {
      */
     sortMultiple(sorts) {
         this._sorts = sorts;
-        this._applyFiltersAndSort();
-        this.render();
+        this._query();
         this._saveSettings();
         if (this.options.onSort) {
             this.options.onSort({sorts: this._sorts});
@@ -608,8 +756,7 @@ export class TableInstance {
     /** @returns {this} */
     clearSort() {
         this._sorts = [];
-        this._applyFiltersAndSort();
-        this.render();
+        this._query();
         this._saveSettings();
         return this;
     }
@@ -625,6 +772,7 @@ export class TableInstance {
                 const valB = b[column];
 
                 let comparison = 0;
+                if (valA == null && valB == null) continue;
                 if (valA == null) comparison = 1;
                 else if (valB == null) comparison = -1;
                 else if (valA < valB) comparison = -1;
@@ -648,10 +796,10 @@ export class TableInstance {
      * @returns {this}
      */
     search(query) {
-        this._searchQuery = this._searchIsRegex ? query.trim() : query.toLowerCase().trim();
-        this._applyFiltersAndSort();
+        clearTimeout(this._searchTimer);
+        this._searchQuery = String(query ?? '').trim();
         this._currentPage = 1;
-        this.render();
+        this._query();
         if (this.options.onFilter) {
             this.options.onFilter({query, type: 'search', isRegex: this._searchIsRegex});
         }
@@ -664,12 +812,7 @@ export class TableInstance {
      */
     setSearchMode(isRegex) {
         this._searchIsRegex = isRegex;
-        if (this._searchQuery) {
-            // Re-apply search with new mode
-            this._applyFiltersAndSort();
-            this.render();
-        }
-        return this;
+        return this.search(this._searchQuery);
     }
 
     /** @returns {this} */
@@ -692,9 +835,8 @@ export class TableInstance {
             this._filters.push({column, value, operator});
         }
 
-        this._applyFiltersAndSort();
         this._currentPage = 1;
-        this.render();
+        this._query();
         if (this.options.onFilter) {
             this.options.onFilter({column, value, operator, type: 'column'});
         }
@@ -708,9 +850,8 @@ export class TableInstance {
      */
     filterBy(filterFn) {
         this._customFilter = filterFn;
-        this._applyFiltersAndSort();
         this._currentPage = 1;
-        this.render();
+        this._query();
         return this;
     }
 
@@ -719,12 +860,12 @@ export class TableInstance {
      * @returns {this}
      */
     clearFilters() {
+        clearTimeout(this._searchTimer);
         this._filters = [];
         this._searchQuery = '';
         this._customFilter = null;
-        this._applyFiltersAndSort();
         this._currentPage = 1;
-        this.render();
+        this._query();
         return this;
     }
 
@@ -753,7 +894,7 @@ export class TableInstance {
                 filtered = filtered.filter(row => {
                     return this._columns.some(col => {
                         const val = row[col.key];
-                        return val != null && String(val).toLowerCase().includes(this._searchQuery);
+                        return val != null && String(val).toLowerCase().includes(this._searchQuery.toLowerCase());
                     });
                 });
             }
@@ -763,7 +904,7 @@ export class TableInstance {
         for (const filter of this._filters) {
             filtered = filtered.filter(row => {
                 const val = row[filter.column];
-                return this._matchFilter(val, filter.value, filter.operator);
+                return this._matchFilter(val, filter.value, filter.operator, filter.column);
             });
         }
 
@@ -776,11 +917,18 @@ export class TableInstance {
     }
 
     /** @private */
-    _matchFilter(value, filterValue, operator) {
+    _matchFilter(value, filterValue, operator, column) {
         if (value == null) return false;
 
         const strVal = String(value).toLowerCase();
         const strFilter = String(filterValue).toLowerCase();
+        if (operator === 'range') {
+            const [low, high] = filterValue;
+            const date = this._columns.find(c => c.key === column)?.editor === 'date';
+            const comparable = date ? String(value).slice(0, 10) : Number(value);
+            return (low == null || low === '' || comparable >= (date ? low : Number(low))) &&
+                (high == null || high === '' || comparable <= (date ? high : Number(high)));
+        }
 
         switch (operator) {
             case 'equals':
@@ -812,8 +960,164 @@ export class TableInstance {
 
     /** @private */
     _applyFiltersAndSort() {
-        this._filteredData = this._applyFilters(this._data);
-        this._filteredData = this._applySort(this._filteredData);
+        this._filteredData = this.options.dataSource ? this._data : this._applySort(this._applyFilters(this._data));
+        if (this.options.groupBy) {
+            const groups = new Map();
+            for (const row of this._filteredData) {
+                const value = row[this.options.groupBy];
+                if (!groups.has(value)) groups.set(value, []);
+                groups.get(value).push(row);
+            }
+            this._filteredData = Array.from(groups.values()).flat();
+        }
+        this._currentPage = Math.min(this._currentPage, this._getTotalPages());
+    }
+
+    _local() {
+        this._applyFiltersAndSort();
+        return this.render();
+    }
+
+    _query() {
+        if (this._destroyed) return this;
+        this._scrollTop = 0;
+        this._editingCell = null;
+        if (!this.options.dataSource) return this._local();
+        this.ready = this._loadPage();
+        return this;
+    }
+
+    /** Fetches only the requested page. Stale responses cannot overwrite a newer query. */
+    async _loadPage() {
+        this._request?.abort();
+        const controller = this._request = new AbortController();
+        const {signal} = controller;
+        this._replace([]);
+        this._loading = true;
+        this._filteredData = [];
+        this.render();
+        try {
+            const result = await this.options.dataSource({...this.getQuery(), signal});
+            if (signal.aborted) return;
+            if (!Array.isArray(result?.rows) || !Number.isSafeInteger(result.total) || result.total < result.rows.length) {
+                throw new Error('Expected rows and a total row count');
+            }
+            this._total = result.total;
+            if (this._currentPage > this._getTotalPages()) {
+                this._currentPage = this._getTotalPages();
+                return this._loadPage();
+            }
+            this._replace(result.rows);
+            this._local();
+        } catch (error) {
+            if (signal.aborted) return;
+            this._loading = false;
+            this._error = error;
+            this.render();
+            this.options.onError?.(error);
+        }
+    }
+
+    /**
+     * Read the current paging, sorting, search and filter parameters.
+     */
+    getQuery() {
+        return {
+            page: this._currentPage, pageSize: this._pageSize, search: this._searchQuery,
+            regex: this._searchIsRegex, filters: this._filters.map(f => ({...f})),
+            sorts: this._sorts.map(s => ({...s}))
+        };
+    }
+
+    _viewKey() { return this._getStorageKey() + '-views'; }
+    /**
+     * List saved view names.
+     * @returns {string[]}
+     */
+    getViews() { return Object.keys(storage.get(this._viewKey()) || {}); }
+
+    /**
+     * Save the current query and column layout by name.
+     * @param {string} name
+     */
+    saveView(name) {
+        if (!name?.trim()) return this;
+        this._viewName = name.trim();
+        const columns = this._columns.map(({key, width, visible, pinned}) => ({key, width, visible, pinned}));
+        const views = storage.get(this._viewKey()) || {};
+        storage.set(this._viewKey(), {...views, [name.trim()]: {...this.getQuery(), columns}});
+        return this.render();
+    }
+
+    /**
+     * Apply a named view from browser storage.
+     * @param {string} name
+     */
+    loadView(name) {
+        const views = storage.get(this._viewKey()) || {};
+        if (!Object.hasOwn(views, name)) return this;
+        const view = views[name];
+        this._filters = view.filters;
+        this._customFilter = null;
+        this._sorts = view.sorts;
+        this._searchQuery = view.search;
+        this._searchIsRegex = view.regex;
+        this._pageSize = view.pageSize;
+        this._currentPage = 1;
+        clearTimeout(this._searchTimer);
+        this._restoreColumns(view.columns);
+        return this._query();
+    }
+
+    /**
+     * Forget a named view.
+     * @param {string} name
+     */
+    deleteView(name) {
+        if (this._viewName === name) this._viewName = '';
+        const views = storage.get(this._viewKey()) || {};
+        delete views[name];
+        storage.set(this._viewKey(), views);
+        return this.render();
+    }
+
+    _restoreColumns(columns) {
+        const remaining = new Map(this._columns.map(c => [c.key, c]));
+        const ordered = [];
+        for (const {key, width, visible, pinned} of columns) {
+            if (!remaining.has(key)) continue;
+            const col = remaining.get(key);
+            remaining.delete(key);
+            Object.assign(col, {width, visible, pinned: pinned ?? col.pinned});
+            ordered.push(col);
+        }
+        this._columns = ordered.concat([...remaining.values()]);
+    }
+
+    /**
+     * Move a column to a zero-based position.
+     * @param {string} key
+     * @param {number} position
+     */
+    moveColumn(key, position) {
+        const index = this._columns.findIndex(c => c.key === key);
+        if (index < 0) return this;
+        const [column] = this._columns.splice(index, 1);
+        this._columns.splice(Math.max(0, position), 0, column);
+        this._saveSettings();
+        return this.render();
+    }
+
+    /**
+     * Pin or unpin a column at the leading edge.
+     * @param {string} key
+     * @param {boolean} [pinned]
+     */
+    pinColumn(key, pinned = true) {
+        const col = this._columns.find(c => c.key === key);
+        if (col) col.pinned = pinned;
+        this._saveSettings();
+        return this.render();
     }
 
     // ============================================
@@ -827,8 +1131,8 @@ export class TableInstance {
      */
     page(pageNum) {
         const totalPages = this._getTotalPages();
-        this._currentPage = Math.max(1, Math.min(pageNum, totalPages));
-        this.render();
+        this._currentPage = Math.max(1, Math.min(Math.floor(Number(pageNum) || 1), totalPages));
+        this._query();
         if (this.options.onPageChange) {
             this.options.onPageChange(this.pageInfo());
         }
@@ -840,9 +1144,11 @@ export class TableInstance {
      * @returns {this}
      */
     pageSize(size) {
+        if (!Number.isSafeInteger(size) || size < 1) return this;
         this._pageSize = size;
         this._currentPage = 1;
-        this.render();
+        this._query();
+        this.options.onPageChange?.(this.pageInfo());
         this._saveSettings();
         return this;
     }
@@ -870,25 +1176,23 @@ export class TableInstance {
     /** @returns {PageInfo} */
     pageInfo() {
         const totalPages = this._getTotalPages();
+        const totalRows = this.options.dataSource ? this._total : this._filteredData.length;
         return {
-            page: this._currentPage,
-            pageSize: this._pageSize,
-            totalPages,
-            totalRows: this._filteredData.length,
-            startRow: (this._currentPage - 1) * this._pageSize + 1,
-            endRow: Math.min(this._currentPage * this._pageSize, this._filteredData.length)
+            page: this._currentPage, pageSize: this._pageSize, totalPages, totalRows,
+            startRow: totalRows ? (this._currentPage - 1) * this._pageSize + 1 : 0,
+            endRow: this.options.pagination ? Math.min(this._currentPage * this._pageSize, totalRows) : totalRows
         };
     }
 
     /** @private */
     _getTotalPages() {
         if (!this.options.pagination) return 1;
-        return Math.ceil(this._filteredData.length / this._pageSize) || 1;
+        return Math.ceil((this.options.dataSource ? this._total : this._filteredData.length) / this._pageSize) || 1;
     }
 
     /** @private */
     _getPageData() {
-        if (!this.options.pagination) return this._filteredData;
+        if (this.options.dataSource || !this.options.pagination) return this._filteredData;
 
         const start = (this._currentPage - 1) * this._pageSize;
         const end = start + this._pageSize;
@@ -899,109 +1203,70 @@ export class TableInstance {
     // Selection
     // ============================================
 
-    /**
-     * Select a row (needs `selectable`; in 'single' mode it replaces the selection).
-     * @param {string|number|TableRow} identifier - The row's `rowKey` value, or the row itself
-     * @returns {this}
-     */
-    select(identifier) {
+    _notifySelection() {
+        this.options.onSelect?.(this.getSelected(), this.getSelectedIndices());
+    }
+
+    _choose(identifiers, operation) {
         if (!this.options.selectable) return this;
-
-        const key = this.options.rowKey;
-        const id = typeof identifier === 'object' ? identifier[key] : identifier;
-
-        if (this.options.selectionMode === 'single') {
-            this._selected.clear();
+        const ids = Array.isArray(identifiers) ? identifiers : [identifiers];
+        for (const item of ids) {
+            const index = this._indexById(item);
+            if (index < 0) continue;
+            const key = this._id(this._data[index]);
+            if (operation === 'remove' || (operation === 'toggle' && this._selected.has(key))) {
+                this._selected.delete(key);
+            } else {
+                if (this.options.selectionMode === 'single') this._selected.clear();
+                this._selected.add(key);
+            }
         }
-
-        this._selected.add(id);
         this.render();
-
-        if (this.options.onSelect) {
-            this.options.onSelect(this.getSelected());
-        }
+        this._notifySelection();
         return this;
     }
 
-    /**
-     * @param {string|number|TableRow} identifier - The row's `rowKey` value, or the row itself
-     * @returns {this}
-     */
-    deselect(identifier) {
-        const key = this.options.rowKey;
-        const id = typeof identifier === 'object' ? identifier[key] : identifier;
-        this._selected.delete(id);
-        this.render();
+    /** @param {string|number|TableRow|Array<string|number|TableRow>} identifier */
+    select(identifier) { return this._choose(identifier, 'add'); }
+    /** @param {string|number|TableRow|Array<string|number|TableRow>} identifier */
+    deselect(identifier) { return this._choose(identifier, 'remove'); }
+    /** @param {string|number|TableRow} identifier */
+    toggleSelect(identifier) { return this._choose(identifier, 'toggle'); }
 
-        if (this.options.onSelect) {
-            this.options.onSelect(this.getSelected());
-        }
-        return this;
-    }
-
-    /**
-     * @param {string|number|TableRow} identifier - The row's `rowKey` value, or the row itself
-     * @returns {this}
-     */
-    toggleSelect(identifier) {
-        const key = this.options.rowKey;
-        const id = typeof identifier === 'object' ? identifier[key] : identifier;
-
-        if (this._selected.has(id)) {
-            this.deselect(identifier);
-        } else {
-            this.select(identifier);
-        }
-        return this;
-    }
-
-    /**
-     * Select every filtered row ('multiple' mode only).
-     * @returns {this}
-     */
+    /** Select all filtered rows, including other local pages. */
     selectAll() {
         if (!this.options.selectable || this.options.selectionMode === 'single') return this;
-
-        const key = this.options.rowKey;
-        for (const row of this._filteredData) {
-            this._selected.add(row[key]);
-        }
+        for (const row of this._filteredData) this._selected.add(this._id(row));
         this.render();
-
-        if (this.options.onSelect) {
-            this.options.onSelect(this.getSelected());
-        }
+        this._notifySelection();
         return this;
     }
 
-    /** @returns {this} */
     deselectAll() {
         this._selected.clear();
         this.render();
-
-        if (this.options.onSelect) {
-            this.options.onSelect([]);
-        }
+        this._notifySelection();
         return this;
     }
 
     /**
-     * Selected rows among the filtered data.
+     * Read selected records matching the current filters.
      * @returns {TableRow[]}
      */
-    getSelected() {
-        const key = this.options.rowKey;
-        return this._filteredData.filter(row => this._selected.has(row[key]));
-    }
+    getSelected() { return this._filteredData.filter(row => this._selected.has(this._id(row))); }
 
     /**
-     * @param {string|number|TableRow} identifier - The row's `rowKey` value, or the row itself
-     * @returns {boolean}
+     * Find original positions of selected matching rows.
+     * @returns {number[]}
      */
+    getSelectedIndices() {
+        return this.getSelected().map(row => this._positions.get(row));
+    }
+
+    /** @param {string|number|TableRow} identifier */
     isSelected(identifier) {
-        const key = this.options.rowKey;
-        const id = typeof identifier === 'object' ? identifier[key] : identifier;
-        return this._selected.has(id);
+        const index = this._indexById(identifier);
+        return index >= 0 && this._selected.has(this._id(this._data[index]));
     }
 
     // ============================================
@@ -1021,16 +1286,7 @@ export class TableInstance {
             const saved = storage.get(key);
 
             if (saved && saved.columns) {
-                // Apply saved column visibility
-                saved.columns.forEach(savedCol => {
-                    const col = this._columns.find(c => c.key === savedCol.key);
-                    if (col) {
-                        col.visible = savedCol.visible;
-                        if (savedCol.width) {
-                            col.width = savedCol.width;
-                        }
-                    }
-                });
+                this._restoreColumns(saved.columns);
             }
 
             // Load other saved settings
@@ -1057,7 +1313,7 @@ export class TableInstance {
                 columns: this._columns.map(col => ({
                     key: col.key,
                     visible: col.visible,
-                    width: col.width
+                    width: col.width, pinned: col.pinned
                 })),
                 pageSize: this._pageSize,
                 sorts: this._sorts,
@@ -1129,7 +1385,7 @@ export class TableInstance {
 
     /** @returns {TableColumn[]} */
     getVisibleColumns() {
-        return this._columns.filter(c => c.visible);
+        return this._columns.filter(c => c.visible).sort((a,b) => Number(!!b.pinned) - Number(!!a.pinned));
     }
 
     /** @returns {TableColumn[]} */
@@ -1146,6 +1402,7 @@ export class TableInstance {
         const col = this._columns.find(c => c.key === key);
         if (col) {
             col.width = width;
+            this._saveSettings();
             this.render();
         }
         return this;
@@ -1167,25 +1424,94 @@ export class TableInstance {
      * @returns {this}
      */
     editCell(rowIndex, column) {
-        if (!this.options.editable) return this;
-
-        this._editingCell = {rowIndex, column};
-        this.render();
-        return this;
+        const row = this._getPageData()[rowIndex];
+        const col = this._columns.find(c => c.key === column);
+        if (!this.options.editable || !row || !col?.editable || !col.visible) return this;
+        if (this._virtual && !this.element.querySelector('[data-row="' + rowIndex + '"]')) {
+            this._scrollTop = rowIndex * Math.max(32, Number(this.options.rowHeight) || 44);
+        }
+        this._editingCell = {row, col};
+        return this.render();
     }
 
-    /** @returns {this} */
+    _editor(td, row, col) {
+        const edit = this._editingCell;
+        const input = document.createElement(col.editor === 'select' ? 'select' : 'input');
+        edit.input = input;
+        if (col.editor === 'select') {
+            for (const option of col.filterOptions || []) input.add(new Option(String(option), String(option)));
+        } else {
+            input.type = col.editor || 'text';
+            if (input.type === 'number') input.step = 'any';
+        }
+        input.setAttribute('aria-label', col.title);
+        input.value = edit.draft ?? row[col.key] ?? '';
+        input.oninput = () => {
+            edit.draft = input.value;
+            edit.checked = input.checked;
+        };
+        if (input.type === 'checkbox') input.checked = edit.checked ?? !!row[col.key];
+        td.append(input);
+        input.onkeydown = e => {
+            e.stopPropagation();
+            if (e.key === 'Enter' || e.key === 'Escape') {
+                e.preventDefault();
+                if (e.key === 'Enter') this.saveEdits();
+                else this.cancelEdits();
+            }
+        };
+        if (this.options.editMode === 'manual') {
+            for (const [label, method] of [['Save', 'saveEdits'], ['Cancel', 'cancelEdits']]) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-sm btn-outline';
+                button.textContent = label;
+                button.onclick = () => this[method]();
+                td.append(button);
+            }
+        } else input.onblur = () => {
+            if (edit === this._editingCell && input === edit.input && !this._rebuilding && !this._destroyed) this.saveEdits();
+        };
+        queueMicrotask(() => { if (input.isConnected) input.focus(); });
+    }
+
+    /**
+     * Validate and commit the active editor.
+     * @returns {this}
+     */
     saveEdits() {
+        const edit = this._editingCell;
+        if (!edit?.input) return this;
+        const {row, col, input} = edit;
+        const value = input.type === 'checkbox' ? input.checked :
+            input.type === 'number' && input.value !== '' ? input.valueAsNumber :
+            col.editor === 'select' ? col.filterOptions?.[input.selectedIndex] ?? row[col.key] : input.value;
+        const check = col.validate?.(value, row);
+        const error = typeof check === 'string' ? check : check === false ? 'Invalid value' : '';
+        input.setCustomValidity(error);
+        if (!input.checkValidity()) {
+            input.setAttribute('aria-invalid', 'true');
+            input.focus();
+            input.reportValidity();
+            return this;
+        }
         this._editingCell = null;
-        this.render();
+        const oldValue = row[col.key];
+        if (oldValue === value) return this.render();
+        const index = this._data.indexOf(row);
+        if (index < 0) return this.render();
+        this.updateRow(index, {[col.key]: value});
+        this.options.onEdit?.({row, column: col.key, oldValue, newValue: value});
         return this;
     }
 
-    /** @returns {this} */
+    /**
+     * Close the editor without saving.
+     * @returns {this}
+     */
     cancelEdits() {
         this._editingCell = null;
-        this.render();
-        return this;
+        return this.render();
     }
 
     // ============================================
@@ -1194,15 +1520,15 @@ export class TableInstance {
 
     /**
      * Selected rows if any, otherwise every filtered row, as CSV.
-     * @param {{columns?: TableColumn[], includeHeaders?: boolean}} [options]
+     * @param {{columns?: TableColumn[], scope?: ExportScope, includeHeaders?: boolean}} [options]
      * @returns {string}
      */
     toCSV(options = {}) {
-        const {columns = this._columns.filter(c => c.visible), includeHeaders = true} = options;
+        const {columns = this.getVisibleColumns(), includeHeaders = true} = options;
         const rows = [];
 
         // Use selected rows if any, otherwise use filtered data
-        const data = this._getExportData();
+        const data = this._getExportData(options.scope);
 
         if (includeHeaders) {
             rows.push(columns.map(c => `"${String(c.title ?? '').replace(/"/g, '""')}"`).join(','));
@@ -1221,23 +1547,68 @@ export class TableInstance {
     }
 
     /** @private */
-    _getExportData() {
-        // If rows are selected, export only those; otherwise export all filtered data
-        const selected = this.getSelected();
-        return selected.length > 0 ? selected : this._filteredData;
+    _getExportData(scope = 'auto') {
+        if (scope === 'auto') scope = this._selected.size ? 'selected' : this.options.dataSource ? 'page' : 'filtered';
+        if (scope === 'selected') {
+            const visible = this.getSelected();
+            if (visible.length === this._selected.size) return visible;
+            const included = new Set(visible);
+            return visible.concat(this._data.filter(row => !included.has(row) && this._selected.has(this._id(row))));
+        }
+        if (scope === 'page') return this._getPageData();
+        if (this.options.dataSource) throw new Error('Use downloadScope for remote datasets');
+        if (scope === 'all') return this._data;
+        if (scope === 'filtered') return this._filteredData;
+        throw new RangeError('Unknown export scope');
+    }
+
+    /**
+     * Create a single-sheet Excel workbook.
+     * @param {{columns?: TableColumn[], scope?: ExportScope}} [options]
+     * @returns {Blob}
+     */
+    toXLSX(options = {}) {
+        return workbook(options.columns || this.getVisibleColumns(), this._getExportData(options.scope));
+    }
+
+    /** Load remote pages only on explicit request. Never silently export just the current page.
+     * @param {ExportFormat} format @param {ExportScope} scope @param {string} [filename] */
+    async downloadScope(format, scope, filename) {
+        if (!this.options.dataSource || !['all', 'filtered'].includes(scope)) {
+            return this.download(format, filename, {scope});
+        }
+        this._exportRequest?.abort();
+        const {signal} = this._exportRequest = new AbortController();
+        const query = this.getQuery();
+        if (scope === 'all') Object.assign(query, {search: '', filters: [], regex: false, sorts: []});
+        const data = [];
+        let total;
+        for (let page = 1; ; page++) {
+            const result = await this.options.dataSource({...query, page, signal});
+            signal.throwIfAborted();
+            total ??= result.total;
+            if (!Number.isSafeInteger(total) || total < 0 || total !== result.total || !Array.isArray(result.rows)) {
+                throw new Error('Remote result changed during export');
+            }
+            data.push(...result.rows);
+            if (data.length === total) break;
+            if (!result.rows.length || data.length > total) throw new Error('Incomplete remote export');
+        }
+        const snapshot = new TableInstance(null, {data, columns: this._columns, onExport: this.options.onExport});
+        snapshot.download(format, filename, {scope: 'all'});
     }
 
     /**
      * Selected rows if any, otherwise every filtered row, as a JSON string (visible columns only).
-     * @param {{columns?: TableColumn[], pretty?: boolean}} [options]
+     * @param {{columns?: TableColumn[], scope?: ExportScope, pretty?: boolean}} [options]
      * @returns {string}
      */
     toJSON(options = {}) {
-        const {columns = this._columns.filter(c => c.visible), pretty = false} = options;
+        const {columns = this.getVisibleColumns(), pretty = false} = options;
         const keys = columns.map(c => c.key);
 
         // Use selected rows if any, otherwise use filtered data
-        const sourceData = this._getExportData();
+        const sourceData = this._getExportData(options.scope);
 
         const data = sourceData.map(row => {
             const obj = {};
@@ -1254,25 +1625,31 @@ export class TableInstance {
      * Download the export as a file (default name data.csv / data.xls / data.json).
      * @param {ExportFormat} format
      * @param {string} [filename]
+     * @param {{scope?:ExportScope}} [options]
      * @returns {void}
      */
-    download(format, filename) {
+    download(format, filename, options = {}) {
         let content, mimeType;
 
         switch (format) {
+            case 'xlsx':
+                content = this.toXLSX(options);
+                mimeType = content.type;
+                filename = filename || 'data.xlsx';
+                break;
             case 'csv':
-                content = this.toCSV();
+                content = this.toCSV(options);
                 mimeType = 'text/csv';
                 filename = filename || 'data.csv';
                 break;
             case 'excel':
-                content = this.toExcel();
+                content = this.toExcel(options);
                 mimeType = 'application/vnd.ms-excel';
                 filename = filename || 'data.xls';
                 break;
             case 'json':
             default:
-                content = this.toJSON({pretty: true});
+                content = this.toJSON({...options, pretty: true});
                 mimeType = 'application/json';
                 filename = filename || 'data.json';
         }
@@ -1288,27 +1665,26 @@ export class TableInstance {
         URL.revokeObjectURL(url);
 
         if (this.options.onExport) {
-            const exportData = this._getExportData();
-            const selected = this.getSelected();
+            const exportData = this._getExportData(options.scope);
             this.options.onExport({
                 format,
                 filename,
                 rowCount: exportData.length,
-                selectedOnly: selected.length > 0
+                selectedOnly: options.scope === 'selected' || ((!options.scope || options.scope === 'auto') && this._selected.size > 0)
             });
         }
     }
 
     /**
      * Selected rows if any, otherwise every filtered row, as an Excel-readable HTML document.
-     * @param {{columns?: TableColumn[]}} [options]
+     * @param {{columns?: TableColumn[], scope?: ExportScope}} [options]
      * @returns {string}
      */
     toExcel(options = {}) {
-        const {columns = this._columns.filter(c => c.visible)} = options;
+        const {columns = this.getVisibleColumns()} = options;
 
         // Use selected rows if any, otherwise use filtered data
-        const data = this._getExportData();
+        const data = this._getExportData(options.scope);
 
         // Create HTML table that Excel can open
         let html = `
@@ -1366,21 +1742,22 @@ export class TableInstance {
     /**
      * Copy the export to the clipboard: 'text' (tab-separated, default), 'csv' or 'json'.
      * @param {'text'|'csv'|'json'} [format='text']
+     * @param {{scope?:ExportScope}} [options]
      * @returns {Promise<this>}
      */
-    async copyToClipboard(format = 'text') {
+    async copyToClipboard(format = 'text', options = {}) {
         let content;
 
         // Use selected rows if any, otherwise use filtered data
-        const data = this._getExportData();
+        const data = this._getExportData(options.scope);
 
         if (format === 'json') {
-            content = this.toJSON({pretty: true});
+            content = this.toJSON({...options, pretty: true});
         } else if (format === 'csv') {
-            content = this.toCSV();
+            content = this.toCSV(options);
         } else {
             // Tab-separated for easy pasting into spreadsheets
-            const columns = this._columns.filter(c => c.visible);
+            const columns = this.getVisibleColumns();
             const rows = [];
 
             // Headers
@@ -1394,10 +1771,10 @@ export class TableInstance {
             content = rows.join('\n');
         }
 
-        await utils.copyToClipboard(content);
+        if (!await utils.copyToClipboard(content)) throw new Error('Clipboard unavailable');
 
         if (this.options.onExport) {
-            this.options.onExport({format: 'clipboard', rowCount: this._filteredData.length});
+            this.options.onExport({format: 'clipboard', rowCount: data.length});
         }
 
         return this;
@@ -1410,6 +1787,24 @@ export class TableInstance {
     }
 
     // ============================================
+    /**
+     * Print filtered records or the loaded remote page.
+     * @returns {this}
+     */
+    print() {
+        this._printing = true;
+        this.render();
+        const target = this.element.querySelector('.dm-grid-table');
+        target.classList.add('dm-table-print');
+        try { window.print(); }
+        finally {
+            this._printing = false;
+            target.classList.remove('dm-table-print');
+            this.render();
+        }
+        return this;
+    }
+
     // Rendering
     // ============================================
 
@@ -1418,21 +1813,26 @@ export class TableInstance {
      * @returns {this}
      */
     render() {
-        if (!this.element) return this;
-
+        if (!this.element || this._destroyed) return this;
+        const focus = captureFocus(this);
+        this._scrollLeft = this.element.querySelector('.dm-table-viewport')?.scrollLeft || 0;
+        this._rebuilding = true;
         const opts = this.options;
         const classes = opts.classes;
-        const visibleColumns = this._columns.filter(c => c.visible);
-        const pageData = this._getPageData();
+        const visibleColumns = this.getVisibleColumns();
+        const pageData = this._printing ? this._filteredData : this._getPageData();
 
         // Clear existing - first restore SVG icons to data-icon attributes
         this._restoreIconsBeforeRebuild();
-        this.element.innerHTML = '';
         this._clearEventListeners();
+        this.element.replaceChildren();
+        this._rebuilding = false;
 
         // Create wrapper
         const wrapper = document.createElement('div');
         wrapper.className = classes.wrapper;
+        wrapper.classList.add('dm-grid-table');
+        wrapper.dataset.density = opts.density;
 
         // Toolbar (search + export)
         const toolbar = document.createElement('div');
@@ -1450,9 +1850,10 @@ export class TableInstance {
             searchInput.value = this._searchQuery;
             searchInput.setAttribute('aria-label', 'Search table');
 
-            this._addEventHandler(searchInput, 'input', utils.debounce((e) => {
-                this.search(e.target.value);
-            }, 300));
+            this._addEventHandler(searchInput, 'input', () => {
+                clearTimeout(this._searchTimer);
+                this._searchTimer = setTimeout(() => this.search(searchInput.value), 300);
+            });
 
             searchWrapper.appendChild(searchInput);
 
@@ -1467,15 +1868,9 @@ export class TableInstance {
                 regexBtn.innerHTML = '.*';
 
                 this._addEventHandler(regexBtn, 'click', () => {
+                    clearTimeout(this._searchTimer);
                     this._searchIsRegex = !this._searchIsRegex;
-                    // Re-run search with current query in new mode
-                    if (this._searchQuery) {
-                        this._searchQuery = this._searchIsRegex
-                            ? searchInput.value.trim()
-                            : searchInput.value.toLowerCase().trim();
-                        this._applyFiltersAndSort();
-                    }
-                    this.render();
+                    this.search(searchInput.value);
                 });
 
                 searchWrapper.appendChild(regexBtn);
@@ -1491,7 +1886,7 @@ export class TableInstance {
 
             const columnBtn = document.createElement('button');
             columnBtn.type = 'button';
-            columnBtn.className = 'domma-table-column-button';
+            columnBtn.className = 'domma-table-column-button btn btn-outline btn-sm';
             columnBtn.setAttribute('aria-haspopup', 'true');
             columnBtn.setAttribute('aria-expanded', this._columnDropdownOpen ? 'true' : 'false');
             columnBtn.setAttribute('aria-label', 'Toggle column visibility');
@@ -1557,6 +1952,7 @@ export class TableInstance {
             this._addEventHandler(columnBtn, 'click', (e) => {
                 e.stopPropagation();
                 this._columnDropdownOpen = !this._columnDropdownOpen;
+                columnBtn.setAttribute('aria-expanded', String(this._columnDropdownOpen));
                 if (this._columnDropdownOpen) {
                     dropdown.classList.add('show');
                 } else {
@@ -1564,10 +1960,17 @@ export class TableInstance {
                 }
             });
 
+            this._addEventHandler(columnWrapper, 'keydown', e => {
+                if (e.key !== 'Escape' || !this._columnDropdownOpen) return;
+                columnBtn.click();
+                columnBtn.focus();
+            });
+
             // Close on outside click
             this._addEventHandler(document, 'click', () => {
                 if (this._columnDropdownOpen) {
                     this._columnDropdownOpen = false;
+                    columnBtn.setAttribute('aria-expanded', 'false');
                     dropdown.classList.remove('show');
                 }
             });
@@ -1588,7 +1991,7 @@ export class TableInstance {
             exportWrapper.className = 'domma-table-export-wrapper';
 
             // Mode toggle (Copy / Download)
-            let downloadMode = false;
+            let downloadMode = !!this._downloadMode;
 
             const toggleWrapper = document.createElement('div');
             toggleWrapper.className = 'domma-export-mode-toggle';
@@ -1603,6 +2006,8 @@ export class TableInstance {
             const toggleInput = document.createElement('input');
             toggleInput.type = 'checkbox';
             toggleInput.className = 'domma-export-toggle-input';
+            toggleInput.checked = downloadMode;
+            toggleInput.setAttribute('aria-label', 'Download instead of copy');
 
             const toggleSlider = document.createElement('span');
             toggleSlider.className = 'domma-export-toggle-slider';
@@ -1633,7 +2038,7 @@ export class TableInstance {
             };
 
             this._addEventHandler(toggleInput, 'change', () => {
-                downloadMode = toggleInput.checked;
+                this._downloadMode = downloadMode = toggleInput.checked;
                 updateToggleState();
             });
 
@@ -1649,7 +2054,19 @@ export class TableInstance {
             separator.className = 'domma-export-separator';
             exportWrapper.appendChild(separator);
 
+            if (opts.exportScopes) {
+                const scope = document.createElement('select');
+                scope.className = 'form-select dm-table-scope';
+                scope.setAttribute('aria-label', 'Export rows');
+                for (const [key,label] of Object.entries({auto:'Selection or results',selected:'Selected',page:'This page',filtered:'Filtered',all:'All rows'})) {
+                    scope.add(new Option(label, key));
+                }
+                scope.value = this._scope;
+                this._addEventHandler(scope, 'change', () => { this._scope = scope.value; });
+                exportWrapper.append(scope);
+            }
             const exportFormats = {
+                xlsx: {label: 'XLSX', icon: icons.html('grid', {size: 16}), format: 'xlsx'},
                 text: {
                     label: 'Text',
                     icon: icons.html('clipboard', {size: 16}),
@@ -1681,8 +2098,9 @@ export class TableInstance {
 
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'domma-export-button';
+                btn.className = 'domma-export-button btn btn-outline btn-sm';
                 btn.setAttribute('data-export', exportType);
+                if (config.format === 'xlsx') btn.title = 'Download XLSX workbook';
                 btn.innerHTML = `${config.icon} ${config.label}`;
 
                 const showFeedback = (message, success = true) => {
@@ -1694,22 +2112,20 @@ export class TableInstance {
                         btn.classList.remove('success', 'error');
                     }, 1500);
                 };
-                this._addEventHandler(btn, 'click', () => {
-                    const selected = this.getSelected();
-                    const rowCount = selected.length > 0 ? selected.length : this._filteredData.length;
-                    const suffix = selected.length > 0 ? ` (${rowCount} selected)` : ` (${rowCount} rows)`;
-
-                    if (downloadMode) {
-                        // Download mode
-                        const format = config.format === 'text' ? 'csv' : config.format;
-                        this.download(format);
-                        showFeedback('✓ Downloaded!' + suffix);
-                    } else {
-                        // Copy mode
-                        const format = config.format === 'excel' ? 'text' : config.format;
-                        this.copyToClipboard(format);
-                        showFeedback('✓ Copied!' + suffix);
-                    }
+                this._addEventHandler(btn, 'click', async () => {
+                    btn.disabled = true;
+                    try {
+                        if (downloadMode || config.format === 'xlsx') {
+                            await this.downloadScope(config.format === 'text' ? 'csv' : config.format, this._scope);
+                            showFeedback('Downloaded');
+                        } else {
+                            await this.copyToClipboard(config.format === 'excel' ? 'text' : config.format, {scope: this._scope});
+                            showFeedback('Copied');
+                        }
+                    } catch (error) {
+                        showFeedback('Export failed', false);
+                        opts.onError?.(error);
+                    } finally { btn.disabled = false; }
                 });
 
                 exportWrapper.appendChild(btn);
@@ -1718,7 +2134,8 @@ export class TableInstance {
             toolbar.appendChild(exportWrapper);
         }
 
-        if (opts.searchable || opts.columnToggle || opts.exportPanel) {
+        tableTools(this, toolbar);
+        if (toolbar.childElementCount) {
             wrapper.appendChild(toolbar);
         }
 
@@ -1739,14 +2156,18 @@ export class TableInstance {
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.setAttribute('aria-label', 'Select all rows');
-            checkbox.checked = this._selected.size > 0 && this._selected.size === pageData.length;
+            const count = this.getSelected().length;
+            checkbox.checked = count > 0 && count === this._filteredData.length;
+            checkbox.indeterminate = count > 0 && !checkbox.checked;
             // Nothing to select while skeleton rows stand in for the data
-            checkbox.disabled = this._loading;
+            checkbox.disabled = this._loading || !this._filteredData.length;
             this._addEventHandler(checkbox, 'change', () => {
                 if (checkbox.checked) {
                     this.selectAll();
                 } else {
-                    this.deselectAll();
+                    this._filteredData.forEach(row => this._selected.delete(this._id(row)));
+                    this.render();
+                    this._notifySelection();
                 }
             });
             th.appendChild(checkbox);
@@ -1756,7 +2177,10 @@ export class TableInstance {
         for (const col of visibleColumns) {
             const th = document.createElement('th');
             th.style.cssText = 'padding: 12px; border: 1px solid var(--dm-border, #ddd); background: var(--dm-table-header-bg, var(--dm-background-alt, #f8f9fa)); text-align: left;';
-            if (col.width) th.style.width = typeof col.width === 'number' ? col.width + 'px' : col.width;
+            if (col.width) {
+                th.style.width = typeof col.width === 'number' ? col.width + 'px' : col.width;
+                if (typeof col.width === 'number') th.style.minWidth = th.style.width;
+            }
 
             const sort = this._sorts.find(s => s.column === col.key);
             if (sort) {
@@ -1775,23 +2199,33 @@ export class TableInstance {
                 arrow.setAttribute('aria-hidden', 'true');
                 arrow.textContent = sort ? (sort.direction === 'asc' ? '▲' : '▼') : '⇅';
                 th.appendChild(arrow);
-                const toggleSort = () => {
+                const toggleSort = event => {
+                    if (event.target.closest('.dm-resizer')) return;
                     const currentSort = this._sorts.find(s => s.column === col.key);
                     const newDirection = currentSort?.direction === 'asc' ? 'desc' : 'asc';
-                    this.sort(col.key, newDirection);
+                    if (event.shiftKey && opts.multiSort) {
+                        this.sortMultiple([...this._sorts.filter(s => s.column !== col.key), {column: col.key, direction: newDirection}]);
+                    } else this.sort(col.key, newDirection);
                 };
                 this._addEventHandler(th, 'click', toggleSort);
                 this._addEventHandler(th, 'keydown', (e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        toggleSort();
+                        toggleSort(e);
                     }
                 });
             } else {
                 th.textContent = col.title;
             }
 
+            decorateHeader(this, th, col);
             headerRow.appendChild(th);
+        }
+        const actions = opts.detail || opts.rowActions?.length;
+        if (actions) {
+            const th = document.createElement('th');
+            th.textContent = 'Actions';
+            headerRow.append(th);
         }
 
         thead.appendChild(headerRow);
@@ -1801,12 +2235,11 @@ export class TableInstance {
         const tbody = document.createElement('tbody');
         tbody.className = classes.body;
 
-        const key = opts.rowKey;
 
         if (this._loading) {
             const configured = parseInt(opts.loadingSkeleton, 10);
             const count = configured > 0 ? configured : Math.min(this._pageSize || 5, 5);
-            const cellCount = visibleColumns.length +
+            const cellCount = visibleColumns.length + (actions ? 1 : 0) +
                 (opts.selectable && opts.selectionMode === 'multiple' ? 1 : 0);
             for (let i = 0; i < count; i++) {
                 const tr = document.createElement('tr');
@@ -1837,114 +2270,11 @@ export class TableInstance {
             table.setAttribute('aria-busy', 'false');
         }
 
-        (this._loading ? [] : pageData).forEach((row, rowIndex) => {
-            const tr = document.createElement('tr');
-            tr.className = classes.row;
-
-            // Get row colors based on configuration
-            const rowColors = this._getRowColors(rowIndex);
-
-            // Apply background color
-            tr.style.background = rowColors.background;
-
-            // Apply hover effect
-            if (opts.hover && rowColors.hover) {
-                tr.style.transition = 'background 0.2s';
-                const originalBg = rowColors.background;
-                this._addEventHandler(tr, 'mouseenter', () => tr.style.background = rowColors.hover);
-                this._addEventHandler(tr, 'mouseleave', () => tr.style.background = originalBg);
-            }
-
-            if (this._selected.has(row[key])) {
-                tr.classList.add(classes.selected);
-                tr.style.background = 'var(--dm-primary-light, #e3f2fd)';
-                tr.setAttribute('aria-selected', 'true');
-            } else if (opts.selectable) {
-                tr.setAttribute('aria-selected', 'false');
-            }
-
-            // Selection checkbox
-            if (opts.selectable && opts.selectionMode === 'multiple') {
-                const td = document.createElement('td');
-                td.style.cssText = 'padding: 12px; border: 1px solid var(--dm-border, #ddd);';
-                const checkbox = document.createElement('input');
-                checkbox.type = 'checkbox';
-                checkbox.setAttribute('aria-label', `Select row ${rowIndex + 1}`);
-                checkbox.checked = this._selected.has(row[key]);
-                this._addEventHandler(checkbox, 'change', () => {
-                    this.toggleSelect(row[key]);
-                });
-                td.appendChild(checkbox);
-                tr.appendChild(td);
-            }
-
-            // Row click for single selection
-            if (opts.selectable && opts.selectionMode === 'single') {
-                tr.style.cursor = 'pointer';
-                this._addEventHandler(tr, 'click', () => {
-                    this.toggleSelect(row[key]);
-                });
-            }
-
-            for (const col of visibleColumns) {
-                const td = document.createElement('td');
-                td.className = classes.cell;
-                td.style.cssText = 'padding: 12px; border: 1px solid var(--dm-border, #ddd);';
-
-                const isEditing = this._editingCell &&
-                    this._editingCell.rowIndex === rowIndex &&
-                    this._editingCell.column === col.key;
-
-                if (isEditing && col.editable) {
-                    const input = document.createElement('input');
-                    input.type = 'text';
-                    input.value = row[col.key] || '';
-                    input.style.cssText = 'width: 100%; padding: 4px; border: 1px solid var(--dm-primary, #007bff);';
-
-                    this._addEventHandler(input, 'blur', () => {
-                        this.updateRow(row[key], {[col.key]: input.value});
-                        this.saveEdits();
-                        if (opts.onEdit) {
-                            opts.onEdit({row, column: col.key, oldValue: row[col.key], newValue: input.value});
-                        }
-                    });
-
-                    this._addEventHandler(input, 'keydown', (e) => {
-                        if (e.key === 'Enter') {
-                            input.blur();
-                        } else if (e.key === 'Escape') {
-                            this.cancelEdits();
-                        }
-                    });
-
-                    td.appendChild(input);
-                    setTimeout(() => input.focus(), 0);
-                } else {
-                    if (col.render) {
-                        td.innerHTML = col.render(row[col.key], row, rowIndex);
-                    } else {
-                        td.textContent = row[col.key] ?? '';
-                    }
-
-                    if (col.editable && opts.editable) {
-                        td.style.cursor = 'pointer';
-                        this._addEventHandler(td, 'dblclick', () => {
-                            this.editCell(rowIndex, col.key);
-                        });
-                    }
-                }
-
-                tr.appendChild(td);
-            }
-
-            tbody.appendChild(tr);
-        });
-
         table.appendChild(tbody);
-        wrapper.appendChild(table);
+        mountViewport(this, wrapper, table, tbody, visibleColumns, pageData, headerRow);
 
         // Pagination (not while loading - "0 entries" would be untrue)
-        if (opts.pagination && !this._loading) {
+        if (opts.pagination && !this._loading && !this._error) {
             const paginationWrapper = document.createElement('div');
             paginationWrapper.className = classes.pagination;
             paginationWrapper.setAttribute('role', 'navigation');
@@ -1964,7 +2294,7 @@ export class TableInstance {
             select.className = 'form-select';
             select.setAttribute('aria-label', 'Rows per page');
             select.style.cssText = 'width: auto; display: inline-block; margin: 0 5px;';
-            for (const size of opts.pageSizeOptions) {
+            for (const size of new Set([...opts.pageSizeOptions, this._pageSize])) {
                 const option = document.createElement('option');
                 option.value = size;
                 option.textContent = size;
@@ -2043,6 +2373,7 @@ export class TableInstance {
         // and then vanish on the first paginate/search/sort. Mirrors
         // Form._initTooltips.
         this._reinitRenderedContent();
+        restoreFocus(this, focus);
 
         if (opts.onRender) {
             opts.onRender(this);
@@ -2088,6 +2419,7 @@ export class TableInstance {
 
     /** @private */
     _clearEventListeners() {
+        for (const control of this._controls.splice(0)) control.destroy();
         for (const [element, listeners] of this._eventListeners) {
             for (const {event, handler} of listeners) {
                 element.removeEventListener(event, handler);
@@ -2144,13 +2476,19 @@ export class TableInstance {
     /**
      * @overload
      * @param {'select'} event
-     * @param {(selected: TableRow[]) => void} callback
+     * @param {(selected: TableRow[], indices: number[]) => void} callback
      * @returns {this}
      */
     /**
      * @overload
      * @param {'edit'} event
      * @param {(event: TableEditEvent) => void} callback
+     * @returns {this}
+     */
+    /**
+     * @overload
+     * @param {'export'} event
+     * @param {(event: TableExportEvent) => void} callback
      * @returns {this}
      */
     /**
@@ -2173,9 +2511,9 @@ export class TableInstance {
      * @returns {this}
      */
     on(event, callback) {
-        const validEvents = ['sort', 'filter', 'page', 'select', 'edit', 'render'];
+        const validEvents = ['sort', 'filter', 'page', 'select', 'edit', 'render', 'export'];
         if (validEvents.includes(event)) {
-            const optKey = 'on' + event.charAt(0).toUpperCase() + event.slice(1);
+            const optKey = event === 'page' ? 'onPageChange' : 'on' + event.charAt(0).toUpperCase() + event.slice(1);
             this.options[optKey] = callback;
         }
         return this;
@@ -2187,7 +2525,7 @@ export class TableInstance {
      * @returns {this}
      */
     off(event) {
-        const optKey = 'on' + event.charAt(0).toUpperCase() + event.slice(1);
+        const optKey = event === 'page' ? 'onPageChange' : 'on' + event.charAt(0).toUpperCase() + event.slice(1);
         this.options[optKey] = null;
         return this;
     }
@@ -2201,8 +2539,7 @@ export class TableInstance {
      * @returns {this}
      */
     refresh() {
-        this._applyFiltersAndSort();
-        this.render();
+        this._query();
         return this;
     }
 
@@ -2211,6 +2548,11 @@ export class TableInstance {
      * @returns {void}
      */
     destroy() {
+        this._destroyed = true;
+        this._request?.abort();
+        this._exportRequest?.abort();
+        clearTimeout(this._searchTimer);
+        if (tables.get(this.element) === this) tables._instances.delete(this.element);
         this._clearEventListeners();
         if (this.element) {
             this.element.innerHTML = '';
@@ -2239,6 +2581,7 @@ export const tables = {
             ? document.querySelector(selector)
             : selector;
 
+        if (element) this._instances.get(element)?.destroy();
         const instance = new TableInstance(element, options);
         if (element) {
             this._instances.set(element, instance);

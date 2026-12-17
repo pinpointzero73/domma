@@ -1,13 +1,14 @@
 /** @typedef {Record<string, any>} TableRow A data row - a plain object keyed by column key. */
 /** @typedef {'asc'|'desc'} SortDirection */
 /** @typedef {'single'|'multiple'} SelectionMode */
-/** @typedef {'csv'|'json'|'excel'} ExportFormat Formats `download()` writes (anything else is written as JSON). */
-/** @typedef {'copy'|'text'|'csv'|'excel'|'json'} TableExportOption Buttons the export panel can show ('copy' is an alias of 'text'). */
-/** @typedef {'sort'|'filter'|'page'|'select'|'edit'|'render'} TableEventType */
+/** @typedef {'auto'|'page'|'selected'|'filtered'|'all'} ExportScope */
+/** @typedef {'csv'|'json'|'excel'|'xlsx'} ExportFormat Formats `download()` writes (anything else is written as JSON). */
+/** @typedef {'copy'|'text'|'csv'|'excel'|'xlsx'|'json'} TableExportOption Buttons the export panel can show ('copy' is an alias of 'text'). */
+/** @typedef {'sort'|'filter'|'page'|'select'|'edit'|'render'|'export'} TableEventType */
 /**
  * Column filter operators. Text comparisons are case-insensitive; 'between' takes `[min, max]`,
  * 'in' takes an array of values. An unknown operator compares as 'equals'.
- * @typedef {'equals'|'contains'|'startsWith'|'endsWith'|'gt'|'lt'|'gte'|'lte'|'between'|'in'} FilterOperator
+ * @typedef {'equals'|'contains'|'startsWith'|'endsWith'|'gt'|'lt'|'gte'|'lte'|'between'|'in'|'range'} FilterOperator
  */
 /**
  * A column as passed in `options.columns` (a plain string is shorthand for `{key}`).
@@ -20,6 +21,10 @@
  * @property {string|number} [width] - Column width; a number is pixels
  * @property {(value: any, row: TableRow, index: number) => string} [render] - Cell HTML (set as innerHTML)
  * @property {any[]} [filterOptions] - Stored on the column for custom filter UIs
+ * @property {'text'|'number'|'date'|'checkbox'|'select'} [editor]
+ * @property {(value:any,row:TableRow)=>boolean|string|void} [validate]
+ * @property {'sum'|'count'|'avg'|'min'|'max'} [aggregate]
+ * @property {boolean} [pinned]
  * @property {boolean} [visible] - false starts the column hidden
  */
 /**
@@ -34,6 +39,10 @@
  * @property {((value: any, row: TableRow, index: number) => string)|null} render
  * @property {any[]|null} filterOptions
  * @property {boolean} visible
+ * @property {ColumnDefinition['editor']} [editor]
+ * @property {ColumnDefinition['validate']} [validate]
+ * @property {ColumnDefinition['aggregate']} [aggregate]
+ * @property {boolean} [pinned]
  */
 /**
  * @typedef {object} SortState
@@ -78,7 +87,7 @@
  * @property {TableRow} row
  * @property {string} column
  * @property {any} oldValue
- * @property {string} newValue
+ * @property {any} newValue
  */
 /**
  * Payload of `onExport`.
@@ -91,7 +100,7 @@
 /**
  * What an event callback receives: sort -> TableSortEvent, filter -> TableFilterEvent,
  * page -> PageInfo, select -> the selected rows, edit -> TableEditEvent, render -> the table.
- * @typedef {TableSortEvent|TableFilterEvent|PageInfo|TableRow[]|TableEditEvent|TableInstance} TableEventData
+ * @typedef {TableSortEvent|TableFilterEvent|PageInfo|TableRow[]|TableEditEvent|TableInstance|TableExportEvent} TableEventData
  */
 /**
  * @callback TableEventCallback
@@ -115,7 +124,32 @@
  * @property {string} [search]
  */
 /**
+ * @typedef {{label:string, action:(rows:TableRow[], table:TableInstance)=>void}} TableAction
+ * @typedef {{page:number,pageSize:number,sorts:SortState[],filters:FilterState[],search:string,regex:boolean,signal:AbortSignal}} TableQuery
+ */
+/**
  * @typedef {object} TableOptions
+ * @property {(query:TableQuery)=>Promise<{rows:TableRow[],total:number}>} [dataSource]
+ * @property {(error:unknown)=>void} [onError]
+ * @property {boolean} [virtual] - Local fixed-height rows, without groups or details
+ * @property {number} [height] - Viewport pixels
+ * @property {number} [rowHeight]
+ * @property {boolean} [stickyHeader]
+ * @property {boolean} [reorderable]
+ * @property {'compact'|'comfortable'|'spacious'} [density]
+ * @property {boolean} [mobileCards]
+ * @property {string} [groupBy]
+ * @property {(row:TableRow)=>string|Node} [detail]
+ * @property {TableAction[]} [rowActions]
+ * @property {TableAction[]} [bulkActions]
+ * @property {boolean} [contextMenu]
+ * @property {boolean} [filterPanel]
+ * @property {boolean} [highlight]
+ * @property {boolean} [savedViews]
+ * @property {number} [undoLimit]
+ * @property {boolean} [printable]
+ * @property {string} [emptyText]
+ * @property {boolean} [exportScopes]
  * @property {TableRow[]} [data] - Initial data
  * @property {Array<ColumnDefinition|string>} [columns] - Column definitions
  * @property {string} [rowKey] - Row identity field for select / update / remove (default 'id')
@@ -152,7 +186,7 @@
  * @property {((event: TableSortEvent) => void)|null} [onSort]
  * @property {((event: TableFilterEvent) => void)|null} [onFilter]
  * @property {((info: PageInfo) => void)|null} [onPageChange]
- * @property {((selected: TableRow[]) => void)|null} [onSelect]
+ * @property {((selected: TableRow[], indices: number[]) => void)|null} [onSelect]
  * @property {((event: TableEditEvent) => void)|null} [onEdit]
  * @property {((table: TableInstance) => void)|null} [onRender]
  * @property {((event: TableExportEvent) => void)|null} [onExport]
@@ -191,18 +225,28 @@ export class TableInstance {
     element: HTMLElement | null;
     /** @type {TableOptions} */
     options: TableOptions;
-    _originalData: any[];
-    _data: any[];
-    _filteredData: any[];
+    _data: TableRow[];
+    _originalData: TableRow[];
+    _history: any[];
+    _dirty: Set<any>;
+    _expanded: Set<any>;
+    _controls: any[];
+    _scrollTop: number;
+    _total: number;
+    _scope: string;
+    _destroyed: boolean;
+    ready: Promise<void>;
+    _virtual: boolean | undefined;
+    _filteredData: TableRow[];
     _currentPage: number;
-    _pageSize: number | undefined;
+    _pageSize: number;
     _sorts: any[];
     _filters: any[];
     _searchQuery: string;
     _selected: Set<any>;
     _editingCell: {
-        rowIndex: number;
-        column: string;
+        row: TableRow;
+        col: TableColumn;
     } | null;
     _eventListeners: Map<any, any>;
     _columnDropdownOpen: boolean;
@@ -228,59 +272,101 @@ export class TableInstance {
      * @private
      */
     private _getRowColors;
+    /** Resolve identity independently of array position. Ambiguous keys never target a neighbour. */
+    _indexRows(): void;
+    _byKey: Map<any, any> | undefined;
+    _positions: Map<any, any> | undefined;
+    _id(row: any): any;
+    _indexById(id: any): any;
+    _findRowIndex(identifier: any): any;
+    _replace(rows: any, preserve?: boolean): void;
+    _error: unknown;
     /**
-     * Replace the data (ends a loadingSkeleton state) and go to page 1.
+     * Replace records and retain selection for surviving unique keys.
      * @param {TableRow[]} data
-     * @returns {this}
      */
     setData(data: TableRow[]): this;
     /**
-     * Rows on the current page (filtered and sorted).
+     * Read the records on the current page.
      * @returns {TableRow[]}
      */
     getData(): TableRow[];
     /**
-     * Show (or hide) skeleton rows in place of the body - for a reload. The
-     * first setData() or addRow() turns it off again.
-     * @param {boolean} [on=true]
-     * @returns {this}
+     * Show or hide skeleton rows during a reload.
+     * @param {boolean} [on]
      */
     setLoading(on?: boolean): this;
     /**
-     * Whether skeleton rows are showing.
+     * Check whether skeleton rows are showing.
      * @returns {boolean}
      */
     isLoading(): boolean;
     /**
-     * Every row that passes the search and filters, sorted.
+     * Read all matching records in their current sort order.
      * @returns {TableRow[]}
      */
     getFilteredData(): TableRow[];
     /**
-     * The data as given, unfiltered and unsorted.
+     * Read the current records in source order.
      * @returns {TableRow[]}
      */
     getOriginalData(): TableRow[];
+    _mutate(changes: any, additions?: any[]): this;
     /**
-     * Append a row (ends a loadingSkeleton state).
-     * @param {TableRow} rowData
-     * @returns {this}
+     * Append a record.
+     * @param {TableRow} row
      */
-    addRow(rowData: TableRow): this;
+    addRow(row: TableRow): this;
     /**
-     * Merge values into a row.
-     * @param {number|string} identifier - Index in the original data (a number), or the row's `rowKey` value
+     * Append several records in one operation.
+     * @param {TableRow[]} rows
+     */
+    addRows(rows: TableRow[]): this;
+    /** Numbers remain original indices. Use updateRowById for numeric keys.
+     * @param {number|string} identifier
      * @param {Partial<TableRow>} rowData
-     * @returns {this}
+     * @param {boolean} [replace]
      */
-    updateRow(identifier: number | string, rowData: Partial<TableRow>): this;
+    updateRow(identifier: number | string, rowData: Partial<TableRow>, replace?: boolean): this;
     /**
-     * @param {number|string} identifier - Index in the original data (a number), or the row's `rowKey` value
+     * Update a record by its unique key.
+     * @param {number|string} id
+     * @param {TableRow} values
+     */
+    updateRowById(id: number | string, values: TableRow): this;
+    /** Entries identify rows by rowKey, never by position.
+     * @param {Array<{id:number|string|TableRow, values:TableRow}>} entries */
+    updateRows(entries: Array<{
+        id: number | string | TableRow;
+        values: TableRow;
+    }>): this;
+    /** @param {number|string} identifier Original index or string key. */
+    removeRow(identifier: number | string): this;
+    /**
+     * Remove a record by its unique key.
+     * @param {string|number} id
+     */
+    removeRowById(id: string | number): this;
+    /**
+     * Remove a batch by keys or row objects.
+     * @param {Array<string|number|TableRow>} ids
+     */
+    removeRows(ids: Array<string | number | TableRow>): this;
+    /**
+     * Undo the most recent local data change.
      * @returns {this}
      */
-    removeRow(identifier: number | string): this;
-    /** @private */
-    private _findRowIndex;
+    undo(): this;
+    /**
+     * Read added and changed records since the last save.
+     * @returns {TableRow[]}
+     */
+    getDirtyRows(): TableRow[];
+    /**
+     * Clear dirty indicators and undo history after saving.
+     * @returns {this}
+     */
+    markClean(): this;
     /**
      * Sort by one column (replaces any other sort).
      * @param {string} column
@@ -337,6 +423,57 @@ export class TableInstance {
     private _matchFilter;
     /** @private */
     private _applyFiltersAndSort;
+    _local(): this;
+    _query(): this;
+    /** Fetches only the requested page. Stale responses cannot overwrite a newer query. */
+    _loadPage(): any;
+    _request: AbortController | undefined;
+    /**
+     * Read the current paging, sorting, search and filter parameters.
+     */
+    getQuery(): {
+        page: number;
+        pageSize: number;
+        search: string;
+        regex: boolean;
+        filters: any[];
+        sorts: any[];
+    };
+    _viewKey(): string;
+    /**
+     * List saved view names.
+     * @returns {string[]}
+     */
+    getViews(): string[];
+    /**
+     * Save the current query and column layout by name.
+     * @param {string} name
+     */
+    saveView(name: string): this;
+    _viewName: string | undefined;
+    /**
+     * Apply a named view from browser storage.
+     * @param {string} name
+     */
+    loadView(name: string): this;
+    /**
+     * Forget a named view.
+     * @param {string} name
+     */
+    deleteView(name: string): this;
+    _restoreColumns(columns: any): void;
+    /**
+     * Move a column to a zero-based position.
+     * @param {string} key
+     * @param {number} position
+     */
+    moveColumn(key: string, position: number): this;
+    /**
+     * Pin or unpin a column at the leading edge.
+     * @param {string} key
+     * @param {boolean} [pinned]
+     */
+    pinColumn(key: string, pinned?: boolean): this;
     /**
      * Go to a page (1-based, clamped to the page range).
      * @param {number} pageNum
@@ -362,38 +499,28 @@ export class TableInstance {
     private _getTotalPages;
     /** @private */
     private _getPageData;
-    /**
-     * Select a row (needs `selectable`; in 'single' mode it replaces the selection).
-     * @param {string|number|TableRow} identifier - The row's `rowKey` value, or the row itself
-     * @returns {this}
-     */
-    select(identifier: string | number | TableRow): this;
-    /**
-     * @param {string|number|TableRow} identifier - The row's `rowKey` value, or the row itself
-     * @returns {this}
-     */
-    deselect(identifier: string | number | TableRow): this;
-    /**
-     * @param {string|number|TableRow} identifier - The row's `rowKey` value, or the row itself
-     * @returns {this}
-     */
+    _notifySelection(): void;
+    _choose(identifiers: any, operation: any): this;
+    /** @param {string|number|TableRow|Array<string|number|TableRow>} identifier */
+    select(identifier: string | number | TableRow | Array<string | number | TableRow>): this;
+    /** @param {string|number|TableRow|Array<string|number|TableRow>} identifier */
+    deselect(identifier: string | number | TableRow | Array<string | number | TableRow>): this;
+    /** @param {string|number|TableRow} identifier */
     toggleSelect(identifier: string | number | TableRow): this;
-    /**
-     * Select every filtered row ('multiple' mode only).
-     * @returns {this}
-     */
+    /** Select all filtered rows, including other local pages. */
     selectAll(): this;
-    /** @returns {this} */
     deselectAll(): this;
     /**
-     * Selected rows among the filtered data.
+     * Read selected records matching the current filters.
      * @returns {TableRow[]}
      */
     getSelected(): TableRow[];
     /**
-     * @param {string|number|TableRow} identifier - The row's `rowKey` value, or the row itself
-     * @returns {boolean}
+     * Find original positions of selected matching rows.
+     * @returns {number[]}
      */
+    getSelectedIndices(): number[];
+    /** @param {string|number|TableRow} identifier */
     isSelected(identifier: string | number | TableRow): boolean;
     /** @private */
     private _getStorageKey;
@@ -440,58 +567,97 @@ export class TableInstance {
      * @returns {this}
      */
     editCell(rowIndex: number, column: string): this;
-    /** @returns {this} */
+    _editor(td: any, row: any, col: any): void;
+    /**
+     * Validate and commit the active editor.
+     * @returns {this}
+     */
     saveEdits(): this;
-    /** @returns {this} */
+    /**
+     * Close the editor without saving.
+     * @returns {this}
+     */
     cancelEdits(): this;
     /**
      * Selected rows if any, otherwise every filtered row, as CSV.
-     * @param {{columns?: TableColumn[], includeHeaders?: boolean}} [options]
+     * @param {{columns?: TableColumn[], scope?: ExportScope, includeHeaders?: boolean}} [options]
      * @returns {string}
      */
     toCSV(options?: {
         columns?: TableColumn[];
+        scope?: ExportScope;
         includeHeaders?: boolean;
     }): string;
     /** @private */
     private _getExportData;
     /**
+     * Create a single-sheet Excel workbook.
+     * @param {{columns?: TableColumn[], scope?: ExportScope}} [options]
+     * @returns {Blob}
+     */
+    toXLSX(options?: {
+        columns?: TableColumn[];
+        scope?: ExportScope;
+    }): Blob;
+    /** Load remote pages only on explicit request. Never silently export just the current page.
+     * @param {ExportFormat} format @param {ExportScope} scope @param {string} [filename] */
+    downloadScope(format: ExportFormat, scope: ExportScope, filename?: string): Promise<void>;
+    _exportRequest: AbortController | undefined;
+    /**
      * Selected rows if any, otherwise every filtered row, as a JSON string (visible columns only).
-     * @param {{columns?: TableColumn[], pretty?: boolean}} [options]
+     * @param {{columns?: TableColumn[], scope?: ExportScope, pretty?: boolean}} [options]
      * @returns {string}
      */
     toJSON(options?: {
         columns?: TableColumn[];
+        scope?: ExportScope;
         pretty?: boolean;
     }): string;
     /**
      * Download the export as a file (default name data.csv / data.xls / data.json).
      * @param {ExportFormat} format
      * @param {string} [filename]
+     * @param {{scope?:ExportScope}} [options]
      * @returns {void}
      */
-    download(format: ExportFormat, filename?: string): void;
+    download(format: ExportFormat, filename?: string, options?: {
+        scope?: ExportScope;
+    }): void;
     /**
      * Selected rows if any, otherwise every filtered row, as an Excel-readable HTML document.
-     * @param {{columns?: TableColumn[]}} [options]
+     * @param {{columns?: TableColumn[], scope?: ExportScope}} [options]
      * @returns {string}
      */
     toExcel(options?: {
         columns?: TableColumn[];
+        scope?: ExportScope;
     }): string;
     /**
      * Copy the export to the clipboard: 'text' (tab-separated, default), 'csv' or 'json'.
      * @param {'text'|'csv'|'json'} [format='text']
+     * @param {{scope?:ExportScope}} [options]
      * @returns {Promise<this>}
      */
-    copyToClipboard(format?: "text" | "csv" | "json"): Promise<this>;
+    copyToClipboard(format?: "text" | "csv" | "json", options?: {
+        scope?: ExportScope;
+    }): Promise<this>;
     /** @private */
     private _escapeHtml;
+    /**
+     * Print filtered records or the loaded remote page.
+     * @returns {this}
+     */
+    print(): this;
+    _printing: boolean | undefined;
     /**
      * Rebuild the table's DOM.
      * @returns {this}
      */
     render(): this;
+    _scrollLeft: number | undefined;
+    _rebuilding: boolean | undefined;
+    _searchTimer: number | undefined;
+    _downloadMode: any;
     /** @private */
     private _reinitRenderedContent;
     /** @private */
@@ -524,10 +690,10 @@ export class TableInstance {
     /**
      * @overload
      * @param {'select'} event
-     * @param {(selected: TableRow[]) => void} callback
+     * @param {(selected: TableRow[], indices: number[]) => void} callback
      * @returns {this}
      */
-    on(event: "select", callback: (selected: TableRow[]) => void): this;
+    on(event: "select", callback: (selected: TableRow[], indices: number[]) => void): this;
     /**
      * @overload
      * @param {'edit'} event
@@ -535,6 +701,13 @@ export class TableInstance {
      * @returns {this}
      */
     on(event: "edit", callback: (event: TableEditEvent) => void): this;
+    /**
+     * @overload
+     * @param {'export'} event
+     * @param {(event: TableExportEvent) => void} callback
+     * @returns {this}
+     */
+    on(event: "export", callback: (event: TableExportEvent) => void): this;
     /**
      * @overload
      * @param {'render'} event
@@ -599,20 +772,21 @@ export namespace tables {
 export type TableRow = Record<string, any>;
 export type SortDirection = "asc" | "desc";
 export type SelectionMode = "single" | "multiple";
+export type ExportScope = "auto" | "page" | "selected" | "filtered" | "all";
 /**
  * Formats `download()` writes (anything else is written as JSON).
  */
-export type ExportFormat = "csv" | "json" | "excel";
+export type ExportFormat = "csv" | "json" | "excel" | "xlsx";
 /**
  * Buttons the export panel can show ('copy' is an alias of 'text').
  */
-export type TableExportOption = "copy" | "text" | "csv" | "excel" | "json";
-export type TableEventType = "sort" | "filter" | "page" | "select" | "edit" | "render";
+export type TableExportOption = "copy" | "text" | "csv" | "excel" | "xlsx" | "json";
+export type TableEventType = "sort" | "filter" | "page" | "select" | "edit" | "render" | "export";
 /**
  * Column filter operators. Text comparisons are case-insensitive; 'between' takes `[min, max]`,
  * 'in' takes an array of values. An unknown operator compares as 'equals'.
  */
-export type FilterOperator = "equals" | "contains" | "startsWith" | "endsWith" | "gt" | "lt" | "gte" | "lte" | "between" | "in";
+export type FilterOperator = "equals" | "contains" | "startsWith" | "endsWith" | "gt" | "lt" | "gte" | "lte" | "between" | "in" | "range";
 /**
  * A column as passed in `options.columns` (a plain string is shorthand for `{key}`).
  */
@@ -649,6 +823,10 @@ export type ColumnDefinition = {
      * - Stored on the column for custom filter UIs
      */
     filterOptions?: any[] | undefined;
+    editor?: "number" | "select" | "text" | "checkbox" | "date" | undefined;
+    validate?: ((value: any, row: TableRow) => boolean | string | void) | undefined;
+    aggregate?: "min" | "max" | "count" | "sum" | "avg" | undefined;
+    pinned?: boolean | undefined;
     /**
      * - false starts the column hidden
      */
@@ -667,6 +845,10 @@ export type TableColumn = {
     render: ((value: any, row: TableRow, index: number) => string) | null;
     filterOptions: any[] | null;
     visible: boolean;
+    editor?: ColumnDefinition["editor"];
+    validate?: ColumnDefinition["validate"];
+    aggregate?: ColumnDefinition["aggregate"];
+    pinned?: boolean | undefined;
 };
 export type SortState = {
     column: string;
@@ -723,7 +905,7 @@ export type TableEditEvent = {
     row: TableRow;
     column: string;
     oldValue: any;
-    newValue: string;
+    newValue: any;
 };
 /**
  * Payload of `onExport`.
@@ -738,7 +920,7 @@ export type TableExportEvent = {
  * What an event callback receives: sort -> TableSortEvent, filter -> TableFilterEvent,
  * page -> PageInfo, select -> the selected rows, edit -> TableEditEvent, render -> the table.
  */
-export type TableEventData = TableSortEvent | TableFilterEvent | PageInfo | TableRow[] | TableEditEvent | TableInstance;
+export type TableEventData = TableSortEvent | TableFilterEvent | PageInfo | TableRow[] | TableEditEvent | TableInstance | TableExportEvent;
 export type TableEventCallback = (data: TableEventData) => void;
 /**
  * CSS class names the table renders with.
@@ -757,7 +939,50 @@ export type TableClasses = {
     pagination?: string | undefined;
     search?: string | undefined;
 };
+export type TableAction = {
+    label: string;
+    action: (rows: TableRow[], table: TableInstance) => void;
+};
+export type TableQuery = {
+    page: number;
+    pageSize: number;
+    sorts: SortState[];
+    filters: FilterState[];
+    search: string;
+    regex: boolean;
+    signal: AbortSignal;
+};
 export type TableOptions = {
+    dataSource?: ((query: TableQuery) => Promise<{
+        rows: TableRow[];
+        total: number;
+    }>) | undefined;
+    onError?: ((error: unknown) => void) | undefined;
+    /**
+     * - Local fixed-height rows, without groups or details
+     */
+    virtual?: boolean | undefined;
+    /**
+     * - Viewport pixels
+     */
+    height?: number | undefined;
+    rowHeight?: number | undefined;
+    stickyHeader?: boolean | undefined;
+    reorderable?: boolean | undefined;
+    density?: "comfortable" | "compact" | "spacious" | undefined;
+    mobileCards?: boolean | undefined;
+    groupBy?: string | undefined;
+    detail?: ((row: TableRow) => string | Node) | undefined;
+    rowActions?: TableAction[] | undefined;
+    bulkActions?: TableAction[] | undefined;
+    contextMenu?: boolean | undefined;
+    filterPanel?: boolean | undefined;
+    highlight?: boolean | undefined;
+    savedViews?: boolean | undefined;
+    undoLimit?: number | undefined;
+    printable?: boolean | undefined;
+    emptyText?: string | undefined;
+    exportScopes?: boolean | undefined;
     /**
      * - Initial data
      */
@@ -893,7 +1118,7 @@ export type TableOptions = {
     onSort?: ((event: TableSortEvent) => void) | null | undefined;
     onFilter?: ((event: TableFilterEvent) => void) | null | undefined;
     onPageChange?: ((info: PageInfo) => void) | null | undefined;
-    onSelect?: ((selected: TableRow[]) => void) | null | undefined;
+    onSelect?: ((selected: TableRow[], indices: number[]) => void) | null | undefined;
     onEdit?: ((event: TableEditEvent) => void) | null | undefined;
     onRender?: ((table: TableInstance) => void) | null | undefined;
     onExport?: ((event: TableExportEvent) => void) | null | undefined;
