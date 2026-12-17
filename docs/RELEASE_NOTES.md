@@ -1,3 +1,11 @@
+### v1.7.0 - Tables, saved views and spreadsheet exports (2026-12-17)
+
+* Try the [Tables builder](https://dommajs.org/showcase/tables) and copy a working job board. Explore contacts, orders, spreadsheet editing, grouped finance totals and 10,000 virtual rows.
+* Filter with multi-select cards, date and number ranges or booleans. Save views, pin and reorder columns, switch density and use cards on phones.
+* Edit and validate cells, undo batches, select by stable keys and use explicit ID methods. Numeric updateRow and removeRow calls keep their original index behaviour.
+* Load pages from a server and export selected, filtered, current or all rows. XLSX joins CSV, JSON and the existing Excel option.
+* Fix initial sorting, pagination after deletion, search focus, missing keys, selection counts and export feedback.
+
 ### v1.6.0 - Buttons, split actions and keyboard controls (2026-12-17)
 
 * Build a [button](https://dommajs.org/showcase/elements/button) with icons, badges, five sizes, soft, raised and pill styles. Try loading, progress, confirmation, toggle and countdown behaviours in the new builder.

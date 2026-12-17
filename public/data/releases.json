@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.7.0",
+      "title": "Tables, saved views and spreadsheet exports",
+      "description": "Build a job board in the Tables showcase. Try multi-select filters and saved views, edit a quantity and undo it, then choose which rows to include in a real XLSX workbook.",
+      "date": "2026-12-17"
+    },
+    {
       "year": "v1.6.0",
       "title": "Buttons, split actions and keyboard controls",
       "description": "Try the Buttons builder, switch themes and copy the HTML and JavaScript. Use the segmented toolbar to change views, then open the Export card to choose a format.",
@@ -715,5 +721,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.6.0"
+  "latestVersion": "v1.7.0"
 }
