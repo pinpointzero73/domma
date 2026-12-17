@@ -1,6 +1,6 @@
 {
-  "version": "1.9.0",
-  "generated": "2026-12-17T10:47:17.153Z",
+  "version": "1.10.0",
+  "generated": "2026-12-17T12:15:08.928Z",
   "spa": [
     {
       "source": "kickstart-files/spa/.claude/memory/MEMORY.md",
@@ -869,8 +869,24 @@
       "mode": "mpa"
     },
     {
+      "source": "kickstart-files/types/generated/src/components/modal-resize.d.ts",
+      "path": "frontend/types/generated/src/components/modal-resize.d.ts",
+      "category": "ai",
+      "required": false,
+      "group": "ai",
+      "mode": "mpa"
+    },
+    {
       "source": "kickstart-files/types/generated/src/components/modal.d.ts",
       "path": "frontend/types/generated/src/components/modal.d.ts",
+      "category": "ai",
+      "required": false,
+      "group": "ai",
+      "mode": "mpa"
+    },
+    {
+      "source": "kickstart-files/types/generated/src/components/panel-state.d.ts",
+      "path": "frontend/types/generated/src/components/panel-state.d.ts",
       "category": "ai",
       "required": false,
       "group": "ai",
