@@ -192,3 +192,10 @@ pages/showcase/elements/toast.md
 showcase/elements/toast/builder
 pages/showcase/elements/notification.md
 showcase/elements/notification/builder
+showcase/elements/card/builder
+showcase/elements/sidebar/builder
+pages/showcase/elements/loader.md
+showcase/elements/loader/builder
+pages/showcase/elements/forms.md
+showcase/elements/date-picker/builder
+pages/showcase/elements/skeleton.md

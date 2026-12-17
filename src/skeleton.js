@@ -76,6 +76,7 @@ const DEFAULTS = {
 
 /** Live handles by container, so a second call or E.skeleton.remove() finds them. */
 const active = new WeakMap();
+const generations = new WeakMap();
 
 function resolveTarget(target) {
     if (!target) return null;
@@ -182,6 +183,8 @@ export function skeleton(target, options = {}) {
     if (!el) return null;
 
     // A second call on the same container starts again from the original content.
+    const generation = {};
+    generations.set(el, generation);
     const existing = active.get(el);
     if (existing) existing.remove();
 
@@ -246,8 +249,7 @@ export function skeleton(target, options = {}) {
          */
         replace(content) {
             // A newer skeleton owns the container now: leave it alone
-            const current = active.get(el);
-            if (!live && current && current !== handle) return el;
+            if (generations.get(el) !== generation) return el;
             if (live) clear();
             el.textContent = '';
             if (content == null) return el;

@@ -13,6 +13,9 @@
  * @property {string} [icon] - Icon name shown before the title
  * @property {string|Node} [content] - Body content: HTML (sanitised unless `safe: false`) or a Node
  * @property {boolean} [safe=true] - Sanitise string content
+ * @property {boolean} [resizable=false] - Show a body height control
+ * @property {boolean} [reorderable=false] - Move between adjacent reorderable cards
+ * @property {{label:string, onClick:(card:CardInstance)=>void}[]} [actions] - Extra panel controls
  * @property {boolean} [clickable=false] - Clickable style (also on when `onClick` is given)
  * @property {string|null} [color] - Colour variant, e.g. 'primary' adds `.card-primary`
  * @property {((card: CardInstance) => void)|null} [onCollapse] - After the body collapses
@@ -51,6 +54,12 @@ export class Card extends Component {
     _apply(): void;
     _colorClass: string | null | undefined;
     _headerTabindex: boolean | undefined;
+    _controls(): void;
+    _toolbar: HTMLDivElement | null | undefined;
+    /** @param {number} pixels - Body height, or zero to reset */
+    resize(pixels: number): this;
+    /** @param {-1|1} direction */
+    move(direction: -1 | 1): this;
     _header(): Element | null;
     _body(): Element | null;
     _bind(): void;
@@ -164,6 +173,21 @@ export type CardOptions = {
      * - Sanitise string content
      */
     safe?: boolean | undefined;
+    /**
+     * - Show a body height control
+     */
+    resizable?: boolean | undefined;
+    /**
+     * - Move between adjacent reorderable cards
+     */
+    reorderable?: boolean | undefined;
+    /**
+     * - Extra panel controls
+     */
+    actions?: {
+        label: string;
+        onClick: (card: CardInstance) => void;
+    }[] | undefined;
     /**
      * - Clickable style (also on when `onClick` is given)
      */

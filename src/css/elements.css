@@ -11993,3 +11993,46 @@ a.avatar-more-person:hover .avatar-more-name {
 @media (prefers-reduced-motion: reduce) {
     .domma-dropdown-menu, .dm-context-menu { transition: none; }
 }
+
+.dm-card-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem 1rem;
+}
+.dm-card-controls input { max-width: 100%; }
+.dm-card-sized:not(.card-collapsed) > .card-body {
+    height: var(--dm-panel-height);
+    overflow: auto;
+}
+.sidebar-item:has(> .dm-favourite) { position: relative; }
+.sidebar-item:has(> .dm-favourite) > a { padding-inline-end: 3rem; }
+.sidebar .dm-favourite, .sidebar .dm-favourite-filter {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    padding: .5rem;
+    cursor: pointer;
+}
+.sidebar .dm-favourite-filter[aria-pressed="true"] { text-decoration: underline; }
+.sidebar .dm-favourite {
+    position: absolute;
+    inset-inline-end: .25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.2rem;
+    min-width: 2.5rem;
+}
+.sidebar-nav li[hidden] { display: none; }
+.dm-datepicker {
+    box-sizing: border-box;
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100vh - 1rem);
+    overflow: auto;
+}
+.dm-datepicker-foot { flex-wrap: wrap; }
+.dm-datepicker-day.in-range {
+    background: var(--dm-hover-bg, var(--dm-surface));
+    text-decoration: underline;
+}

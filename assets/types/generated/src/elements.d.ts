@@ -103,6 +103,7 @@
  * @property {(options?: AlarmOptions) => AlarmInstance} alarm - The page's alarm manager (a singleton)
  * @property {(selector: string|HTMLElement, options?: AutocompleteOptions) => AutocompleteInstance} autocomplete - Suggestions under a text input
  * @property {(selector: string|HTMLElement, options?: PillboxOptions) => PillboxInstance} pillbox - Multi-value pill input
+ * @property {(selector: string|HTMLInputElement, options?: TimePickerOptions) => TimePicker} timePicker
  * @property {(selector: string|HTMLElement, options?: DatePickerOptions) => DatePickerInstance} datePicker
  *   A themed calendar attached to an input, writing ISO `YYYY-MM-DD`
  * @property {(selector: string|HTMLElement, options: ChooserOptions) => ChooserInstance} chooser
@@ -1316,6 +1317,18 @@ export type SidebarItem = {
     items?: SidebarItem[] | undefined;
 };
 export type SidebarOptions = {
+    /**
+     * - Pin section links and filter navigation
+     */
+    favourites?: boolean | undefined;
+    /**
+     * - Optional local storage key for pinned sections
+     */
+    favouritesKey?: string | undefined;
+    /**
+     * - Expand ancestors of the active section
+     */
+    revealActive?: boolean | undefined;
     position?: "left" | "right" | undefined;
     /**
      * - Fixed rather than static positioning
@@ -1972,6 +1985,34 @@ export type SignatureOptions = {
 export type SignatureInstance = Signature;
 export type DatePickerOptions = {
     /**
+     * - Pick two dates in a read-only input
+     */
+    range?: boolean | undefined;
+    /**
+     * - Language tag for calendar names and accessible date labels
+     */
+    locale?: string | undefined;
+    /**
+     * - Date or range shortcuts
+     */
+    presets?: {
+        label: string;
+        start: string;
+        end?: string;
+    }[] | undefined;
+    /**
+     * - Translated controls
+     */
+    labels?: {
+        today?: string;
+        clear?: string;
+        month?: string;
+        year?: string;
+        previous?: string;
+        next?: string;
+        choose?: string;
+    } | undefined;
+    /**
      * - Initial date; null reads the input
      */
     value?: string | Date | null | undefined;
@@ -2044,6 +2085,29 @@ export type DatePickerOptions = {
     onClose?: ((picker: DatePickerInstance) => void) | null | undefined;
 };
 export type DatePickerInstance = DatePicker;
+export type TimePickerOptions = {
+    /**
+     * - Local HH:mm value
+     */
+    value?: string | undefined;
+    /**
+     * - Earliest allowed time
+     */
+    min?: string | undefined;
+    /**
+     * - Latest allowed time
+     */
+    max?: string | undefined;
+    /**
+     * - Seconds between choices
+     */
+    step?: number | undefined;
+    /**
+     * - Suggested times
+     */
+    presets?: string[] | undefined;
+    onChange?: ((value: string, picker: TimePicker) => void) | undefined;
+};
 export type ChooserBadge = {
     text: string;
     type?: "success" | "primary" | "danger" | "warning" | "info" | undefined;
@@ -2267,6 +2331,7 @@ export type Elements = {
      * - Multi-value pill input
      */
     pillbox: (selector: string | HTMLElement, options?: PillboxOptions) => PillboxInstance;
+    timePicker: (selector: string | HTMLInputElement, options?: TimePickerOptions) => TimePicker;
     /**
      *   A themed calendar attached to an input, writing ISO `YYYY-MM-DD`
      */
@@ -3999,6 +4064,9 @@ declare class Navbar extends Component {
  */
 /**
  * @typedef {object} SidebarOptions
+ * @property {boolean} [favourites=false] - Pin section links and filter navigation
+ * @property {string} [favouritesKey] - Optional local storage key for pinned sections
+ * @property {boolean} [revealActive=false] - Expand ancestors of the active section
  * @property {'left'|'right'} [position='left']
  * @property {boolean} [fixed=true] - Fixed rather than static positioning
  * @property {string} [width='250px']
@@ -4081,7 +4149,9 @@ declare class Sidebar extends Component {
     _isOpen: boolean;
     _isCollapsed: boolean;
     _expandedItems: Set<any>;
+    _favourites: Set<any>;
     _init(): void;
+    _toggleTimer: number | undefined;
     _findContentElement(): void;
     _contentElement: any;
     _handleInitialPushState(): void;
@@ -4091,7 +4161,13 @@ declare class Sidebar extends Component {
     _overlay: HTMLDivElement | null | undefined;
     _floatingToggle: HTMLButtonElement | null | undefined;
     _renderItems(items: any, depth?: number, parentPath?: string): string;
+    _refreshNavigation(): void;
+    _syncNavigation(): void;
+    _filterFavourites(): void;
+    /** @returns {string[]} */
+    getFavourites(): string[];
     _bindEvents(): void;
+    _onlyFavourites: any;
     _toggleSubmenu(itemElement: any, path: any): void;
     _expandSubmenu(itemElement: any, submenu: any): void;
     _collapseSubmenu(itemElement: any, submenu: any): void;
@@ -5217,6 +5293,10 @@ declare class Signature extends Component {
 }
 /**
  * @typedef {object} DatePickerOptions
+ * @property {boolean} [range=false] - Pick two dates in a read-only input
+ * @property {string} [locale] - Language tag for calendar names and accessible date labels
+ * @property {{label:string,start:string,end?:string}[]} [presets] - Date or range shortcuts
+ * @property {{today?:string,clear?:string,month?:string,year?:string,previous?:string,next?:string,choose?:string}} [labels] - Translated controls
  * @property {string|Date|null} [value=null] - Initial date; null reads the input
  * @property {string} [format='YYYY-MM-DD'] - What the input shows (YYYY YY MMMM MMM MM M DDDD DDD DD D); the value stays ISO
  * @property {string|Date|null} [min=null] - Earliest selectable date
@@ -5307,6 +5387,11 @@ declare class DatePicker extends Component {
     _view: any;
     _focused: any;
     _init(): void;
+    _readOnly: any;
+    _labels: any;
+    _month: Intl.DateTimeFormat | undefined;
+    _weekday: Intl.DateTimeFormat | undefined;
+    _fullDate: Intl.DateTimeFormat | undefined;
     /**
      * The ISO date currently held, or ''.
      * @returns {string}
@@ -5326,9 +5411,25 @@ declare class DatePicker extends Component {
         silent?: boolean;
         fromInput?: boolean;
     }): this;
+    _notifyChange(fromInput: any): void;
     _suppress: boolean | undefined;
     /** @returns {this} */
     clear(): this;
+    /** @returns {{start:string,end:string}} */
+    getRange(): {
+        start: string;
+        end: string;
+    };
+    /**
+     * @param {string|Date|null} start
+     * @param {string|Date|null} end
+     * @param {{silent?:boolean}} [options]
+     */
+    setRange(start: string | Date | null, end: string | Date | null, { silent }?: {
+        silent?: boolean;
+    }): this;
+    _end: Date | null | undefined;
+    _choose(date: any): void;
     _renderInput(): void;
     _min(): Date | null;
     _max(): Date | null;
@@ -5351,6 +5452,7 @@ declare class DatePicker extends Component {
     open(): this;
     _onOutside: ((e: any) => void) | undefined;
     _onReposition: (() => void) | undefined;
+    _outsideTimer: number | undefined;
     /**
      * @param   {{focus?: boolean}} [options] - focus true returns the caret to the input
      * @returns {this}
@@ -5358,6 +5460,7 @@ declare class DatePicker extends Component {
     close({ focus }?: {
         focus?: boolean;
     }): this;
+    _returning: boolean | undefined;
     /** @returns {this} */
     toggle(): this;
     /** @returns {boolean} */
@@ -5384,6 +5487,19 @@ declare class DatePicker extends Component {
     _onPanelKey(e: any): void;
     /** Move the keyboard cursor, following it into the next month if need be. */
     _moveFocus(date: any): void;
+}
+declare class TimePicker extends Component {
+    /** @param {string|HTMLInputElement} selector @param {TimePickerOptions} [options] */
+    constructor(selector: string | HTMLInputElement, options?: TimePickerOptions);
+    _original: Map<string, string | null> | undefined;
+    _list: HTMLDataListElement | undefined;
+    /** @returns {string} */
+    getValue(): string;
+    /** @param {string} value @param {{silent?:boolean}} [options] */
+    setValue(value: string, { silent }?: {
+        silent?: boolean;
+    }): this;
+    clear(): this;
 }
 import Button from './components/button.js';
 import Component from './component.js';

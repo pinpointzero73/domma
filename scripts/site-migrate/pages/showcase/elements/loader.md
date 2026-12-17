@@ -8,6 +8,12 @@ sortOrder: 50
 
 [hero title="Loader" tagline="Visual feedback during asynchronous operations with four animated types and flexible sizing" align="center"][/hero]
 
+## Loading and progress builder
+
+[showcase-demo id="showcase/elements/loader/builder" title="Loading and progress builder" /]
+
+Call `loader.setProgress(percentage)` for a native progress meter or pass `null` to restore the animation. Wrap a promise in `loader.track(promise)` to show the indicator until every tracked task settles. The result or rejection passes through to the caller. A superseded skeleton cannot overwrite newer content even after the newer placeholders have gone.
+
 ## Overview
 
 Loaders (also called spinners or throbbers) provide visual feedback during asynchronous operations. They indicate that content is loading, a process is running, or the application is waiting for a response. Domma provides four animated loader types with flexible sizing, colouring, and positioning options.

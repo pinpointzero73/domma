@@ -8,6 +8,8 @@ sortOrder: 50
 
 [hero title="Navbar" tagline="Responsive navigation bar with branding, links, dropdowns, and mobile hamburger menu" align="center"][/hero]
 
+Use the [navigation and sidebar builder](/showcase/sidebar) to connect a navbar to favourite links and reveal the current section. Active top-level links expose `aria-current="page"`.
+
 ## Overview
 
 Navbars provide primary navigation for your application. They display branding, navigation links, dropdown menus, and action buttons in a responsive bar that collapses to a hamburger menu on mobile devices. Domma's Navbar component supports light, dark, and transparent variants, along with fixed and sticky positioning.
