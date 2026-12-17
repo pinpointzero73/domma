@@ -3,7 +3,7 @@
  * `boolean`/`checkbox` are one checkbox; `select`/`radio`/`checkbox-group`/`multiselect`/`chooser` take `options`;
  * `slider` is an E.rangeSlider (as is `range` with `formConfig.slider`); `dropzone` is an E.dropzone (value: File[]);
  * `signature` is an E.signature pad (value: base64 PNG).
- * @typedef {'string'|'email'|'password'|'number'|'integer'|'float'|'boolean'|'checkbox'|'date'|'datetime'|'time'|'url'|'tel'|'color'|'range'|'file'|'hidden'|'signature'|'select'|'multiselect'|'textarea'|'radio'|'checkbox-group'|'chooser'|'slider'|'dropzone'|(string & {})} FormFieldType
+ * @typedef {'string'|'email'|'password'|'number'|'integer'|'float'|'boolean'|'checkbox'|'date'|'datetime'|'time'|'url'|'tel'|'color'|'range'|'file'|'hidden'|'signature'|'select'|'multiselect'|'card-dropdown'|'textarea'|'radio'|'checkbox-group'|'chooser'|'slider'|'dropzone'|(string & {})} FormFieldType
  */
 /**
  * A choice for select / radio / checkbox-group / multiselect / chooser fields. A plain string is both the
@@ -20,6 +20,11 @@
  * tooltip/marks/minDistance/orientation/rtl/names/ariaLabels/className to E.rangeSlider; dropzone fields pass
  * accept/multiple/maxFiles/maxSize/minSize/previews/upload/autoUpload/retry/labels/list/className to E.dropzone.
  * @typedef {object} FormFieldConfig
+ * @property {'cards'} [dropdown] - Enhance a select or multiselect with Navbar cards
+ * @property {'neutral'|'rainbow'|'none'} [tiles]
+ * @property {string} [mask] - Digit slots (#) with punctuation, for text and tel
+ * @property {boolean} [strength] - Password length and variety indicator
+ * @property {(values:Record<string,any>)=>boolean} [visibleWhen] - Exclude a hidden field from validation and submission
  * @property {string} [placeholder]
  * @property {string} [hint] - Small text beside the label; also the message when `pattern` fails
  * @property {string} [helperText] - Text under the control (HTML)
@@ -79,9 +84,9 @@
  * @property {FormFieldConfig} [formConfig]
  * @property {(value: any, row: Record<string, any>, index: number) => string} [tableRender] - `F.crud` table cell renderer
  * @property {'card'|'chip'} [variant] - chooser (default 'card')
- * @property {boolean} [multiple] - chooser: several choices (value is an array)
+ * @property {boolean} [multiple] - Card Dropdown or chooser with several choices (array)
  * @property {'comfortable'|'compact'} [density] - chooser
- * @property {number} [columns] - chooser (default 3)
+ * @property {number} [columns] - Card Dropdown (default 1) or chooser (default 3)
  * @property {string} [accent] - chooser: semantic name or CSS colour (default 'primary')
  * @property {'border'|'solid'|'glow'|'overlay'|'underline'} [accentStyle] - chooser
  * @property {boolean} [glow] - chooser
@@ -103,6 +108,7 @@
  */
 /**
  * @typedef {object} FormOptions
+ * @property {boolean} [errorSummary] - List errors with links to their controls
  * @property {'stacked'|'grid'|'inline'} [layout] - default 'stacked'
  * @property {2|3|number} [columns] - grid layout columns (2 or 3, default 2)
  * @property {'top'|'left'|'floating'} [labelPosition] - default 'top'
@@ -297,6 +303,7 @@ export class Forma {
      * @returns {HTMLElement} The container
      */
     renderTo(selector: string | HTMLElement): HTMLElement;
+    _container: Element | null | undefined;
     /** @type {HTMLFormElement|null} The rendered <form> */
     formElement: HTMLFormElement | null | undefined;
     /**
@@ -414,6 +421,21 @@ export class Forma {
      * @returns {void}
      */
     _bindEvents(formElement: HTMLElement): void;
+    _events: AbortController | undefined;
+    _pressingAction: boolean | undefined;
+    _cards: {} | undefined;
+    _conditional: string[] | undefined;
+    /** @private */
+    private _group;
+    /** @private */
+    private _focusControl;
+    /** @private */
+    private _snapshot;
+    /** @private */
+    private _visibility;
+    /** Read live values, excluding conditionally hidden fields.
+     * @returns {Record<string,any>} */
+    getSubmitData(): Record<string, any>;
     /**
      * The current value of a field from the model, the data, or its default.
      * @private
@@ -460,6 +482,10 @@ export class Forma {
      * @returns {this}
      */
     reset(): this;
+    _resetting: boolean | undefined;
+    /** @private */
+    private _restoreControls;
+    _summarise: boolean | undefined;
     /**
      * Remove the listeners and controls the form's input extras added.
      * @returns {void}
@@ -591,7 +617,7 @@ export namespace forms {
  * `slider` is an E.rangeSlider (as is `range` with `formConfig.slider`); `dropzone` is an E.dropzone (value: File[]);
  * `signature` is an E.signature pad (value: base64 PNG).
  */
-export type FormFieldType = "string" | "email" | "password" | "number" | "integer" | "float" | "boolean" | "checkbox" | "date" | "datetime" | "time" | "url" | "tel" | "color" | "range" | "file" | "hidden" | "signature" | "select" | "multiselect" | "textarea" | "radio" | "checkbox-group" | "chooser" | "slider" | "dropzone" | (string & {});
+export type FormFieldType = "string" | "email" | "password" | "number" | "integer" | "float" | "boolean" | "checkbox" | "date" | "datetime" | "time" | "url" | "tel" | "color" | "range" | "file" | "hidden" | "signature" | "select" | "multiselect" | "card-dropdown" | "textarea" | "radio" | "checkbox-group" | "chooser" | "slider" | "dropzone" | (string & {});
 /**
  * A choice for select / radio / checkbox-group / multiselect / chooser fields. A plain string is both the
  * value and (capitalised) the label. Chooser options also read icon, description, badge, tooltip, etc.
@@ -618,6 +644,23 @@ export type FormAddon = string | {
  * accept/multiple/maxFiles/maxSize/minSize/previews/upload/autoUpload/retry/labels/list/className to E.dropzone.
  */
 export type FormFieldConfig = {
+    /**
+     * - Enhance a select or multiselect with Navbar cards
+     */
+    dropdown?: "cards" | undefined;
+    tiles?: "none" | "rainbow" | "neutral" | undefined;
+    /**
+     * - Digit slots (#) with punctuation, for text and tel
+     */
+    mask?: string | undefined;
+    /**
+     * - Password length and variety indicator
+     */
+    strength?: boolean | undefined;
+    /**
+     * - Exclude a hidden field from validation and submission
+     */
+    visibleWhen?: ((values: Record<string, any>) => boolean) | undefined;
     placeholder?: string | undefined;
     /**
      * - Small text beside the label; also the message when `pattern` fails
@@ -751,7 +794,7 @@ export type FormFieldDefinition = {
      */
     variant?: "card" | "chip" | undefined;
     /**
-     * - chooser: several choices (value is an array)
+     * - Card Dropdown or chooser with several choices (array)
      */
     multiple?: boolean | undefined;
     /**
@@ -759,7 +802,7 @@ export type FormFieldDefinition = {
      */
     density?: "comfortable" | "compact" | undefined;
     /**
-     * - chooser (default 3)
+     * - Card Dropdown (default 1) or chooser (default 3)
      */
     columns?: number | undefined;
     /**
@@ -809,6 +852,10 @@ export type FormSection = {
     columns?: number | undefined;
 };
 export type FormOptions = {
+    /**
+     * - List errors with links to their controls
+     */
+    errorSummary?: boolean | undefined;
     /**
      * - default 'stacked'
      */

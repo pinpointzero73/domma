@@ -2764,6 +2764,33 @@
       }
     },
     "FormFieldConfig": {
+      "dropdown": {
+        "kind": "enum",
+        "values": [
+          "cards"
+        ],
+        "doc": "Enhance a select or multiselect with Navbar cards"
+      },
+      "tiles": {
+        "kind": "enum",
+        "values": [
+          "none",
+          "rainbow",
+          "neutral"
+        ]
+      },
+      "mask": {
+        "kind": "string",
+        "doc": "Digit slots (#) with punctuation, for text and tel"
+      },
+      "strength": {
+        "kind": "boolean",
+        "doc": "Password length and variety indicator"
+      },
+      "visibleWhen": {
+        "kind": "function",
+        "doc": "Exclude a hidden field from validation and submission"
+      },
       "placeholder": {
         "kind": "string"
       },
@@ -2989,6 +3016,7 @@
           "hidden",
           "select",
           "multiselect",
+          "card-dropdown",
           "textarea",
           "checkbox-group",
           "chooser",
@@ -3069,7 +3097,7 @@
       },
       "multiple": {
         "kind": "boolean",
-        "doc": "chooser: several choices (value is an array)"
+        "doc": "Card Dropdown or chooser with several choices (array)"
       },
       "density": {
         "kind": "enum",
@@ -3081,7 +3109,7 @@
       },
       "columns": {
         "kind": "number",
-        "doc": "chooser (default 3)"
+        "doc": "Card Dropdown (default 1) or chooser (default 3)"
       },
       "accent": {
         "kind": "string",
@@ -3141,6 +3169,10 @@
       }
     },
     "FormSetupOptions": {
+      "errorSummary": {
+        "kind": "boolean",
+        "doc": "List errors with links to their controls"
+      },
       "layout": {
         "kind": "enum",
         "values": [
@@ -3841,9 +3873,9 @@
         "kind": "enum",
         "values": [
           "none",
-          "accent",
           "rainbow",
-          "neutral"
+          "neutral",
+          "accent"
         ],
         "doc": "Card icon treatment"
       },

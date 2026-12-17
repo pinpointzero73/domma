@@ -431,7 +431,7 @@ export class Model {
      * @param {any} value
      * @private
      */
-    _setField(field, value) {
+    _setField(field, value, restoring = false) {
         const obs = this._field(field);
         // Captured before the write: the observable holds only the new value
         // afterwards, and oldValue drives both change detection and the
@@ -439,7 +439,7 @@ export class Model {
         const oldValue = obs.peek();
 
         // Validate if schema exists for field
-        if (this._schema[field]) {
+        if (!restoring && this._schema[field]) {
             const validation = this._validateField(field, value);
             if (!validation.valid) {
                 throw new Error(`Validation failed for ${field}: ${validation.error}`);
@@ -692,6 +692,13 @@ export class Model {
         }
 
         return this;
+    }
+
+    /** Restore even initially empty required fields in an unfinished form. @private */
+    _restoreInitial() {
+        for (const [field, value] of Object.entries(this._initialData)) {
+            this._setField(field, utils.cloneDeep(value), true);
+        }
     }
 
     /**
