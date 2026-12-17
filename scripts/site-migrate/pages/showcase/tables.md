@@ -1,815 +1,164 @@
 ---
 title: Tables
-description: "DataTable-like functionality for interactive data grids with sorting, filtering, pagination, and more."
+description: "Build interactive tables with filters, inline editing, saved views, virtual scrolling and XLSX export."
 layout: with-sidebar
 status: published
 sortOrder: 50
 ---
 
-[hero title="Tables" tagline="DataTable-like functionality for interactive data grids with sorting, filtering, pagination, and more." align="center"][/hero]
+[hero title="Tables" tagline="Explore data, edit rows and export exactly the records you need." align="center"][/hero]
 
-## Creating Tables
+## Table builder
 
-Transform a table element into an interactive data grid.
+Start with six jobs. Pick columns, turn on editing or export, and open **Generated JavaScript** to copy the configuration with its sample data.
+
+[showcase-demo id="showcase/tables/builder" title="Job board" /]
+
+## Creating tables
+
+Give the table an empty container such as `<div id="people"></div>`. The instance owns the contents of that container.
 
 ```javascript
-// Create a table instance
-const table = Domma.tables.create('#my-table', {
-    data: [
-        { id: 1, name: 'Alice', email: 'alice@example.com', role: 'Admin' },
-        { id: 2, name: 'Bob', email: 'bob@example.com', role: 'User' },
-        // ...more rows
-    ],
-    columns: [
-        { key: 'id', title: 'ID', sortable: true },
-        { key: 'name', title: 'Name', sortable: true },
-        { key: 'email', title: 'Email', sortable: true, editable: true },
-        { key: 'role', title: 'Role', filterable: true },
-        {
-            key: 'actions',
-            title: '',
-            render: (val, row) => `Edit`
-        }
-    ],
-    pagination: true,
-    pageSize: 10,
-    selectable: true
+const table = Domma.tables.create('#people', {
+    data: [{id: 12, name: 'Sam', team: 'Sales'}, {id: 8, name: 'Ali', team: 'Design'}],
+    columns: ['name', {key: 'team', title: 'Team', filterOptions: ['Sales', 'Design']}],
+    rowKey: 'id', filterPanel: true, selectable: true, selectionMode: 'multiple',
+    searchable: true, sortable: true, pageSize: 10, mobileCards: true
 });
-
-// HTML
 ```
 
-### Column Options
+Use a unique, stable `rowKey` for each record. String columns use the key as their heading. Column objects accept `title`, `visible`, `sortable`, `filterable`, `width` and `render(value, row, pageIndex)`. The default renderer displays plain text. A custom renderer returns HTML, so escape untrusted values before inserting them.
 
-[table striped="true"]
-| Option | Type | Description |
-| --- | --- | --- |
-| `key` | string | Property name in data object |
-| `title` | string | Column header text |
-| `sortable` | boolean | Enable sorting on this column |
-| `filterable` | boolean | Enable filtering on this column |
-| `editable` | boolean | Enable inline editing |
-| `render` | function | Custom cell renderer (val, row) => html |
-[/table]
+## Interactive demo
 
-### Custom Render Examples
+Choose multiple stages in one Card Dropdown. Use the same bar to close it. Name the view, save it and return to it after changing filters. Expand a contact or use Actions and the right-click menu to change their stage.
 
-Use the `render` function to transform cell values - perfect for date formatting, badges, or custom HTML.
-
-```javascript
-// Format dates using Domma's date module
-{
-    key: 'joined',
-    title: 'Joined',
-    sortable: true,
-    render: (val) => D(val).format('DD/MM/YYYY')  // 15/01/2024
-}
-
-// Status badge with conditional styling
-{
-    key: 'status',
-    title: 'Status',
-    render: (val) => `${val}`
-}
-
-// Action buttons with row data
-{
-    key: 'actions',
-    title: '',
-    render: (val, row) => `Edit ${row.name}`
-}
-```
-
-**Tip:** Use `width: '100px'` or `width:
-                '20%'` to set column widths.
-
-### Table Options
-
-[table striped="true"]
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `data` | array | [] | Array of row objects |
-| `columns` | array | [] | Column configuration |
-| `pagination` | boolean | false | Enable pagination |
-| `pageSize` | number | 10 | Rows per page |
-| `selectable` | boolean | false | Enable row selection |
-| `selectionMode` | string | 'multiple' | 'single' or 'multiple' |
-| `columnToggle` | boolean | false | Show column visibility dropdown |
-[/table]
-
-## Interactive Demo
-
-This demo includes the **Columns** dropdown (to show/hide columns) and the **Export Panel** (Copy/Download toggle). Note the **Joined** column uses a custom `render` function to format dates as DD/MM/YYYY.
-
-[showcase-demo id="showcase/tables/interactive-demo" title="Interactive Demo" /]
+[showcase-demo id="showcase/tables/interactive-demo" title="CRM contacts" /]
 
 ## Sorting
 
-Sort data by one or multiple columns.
+Activate a heading by click, Enter or Space. Shift adds a second sort when `multiSort` is enabled. Use arrow keys within the cells, Space to select a row and Enter to open an editable cell.
+
+[showcase-demo id="showcase/tables/sorting" title="Compare salaries" /]
 
 ```javascript
-// Single column sort
 table.sort('name', 'asc');
-table.sort('age', 'desc');
-
-// Multi-column sort
-table.sortMultiple([
-    { column: 'department', direction: 'asc' },
-    { column: 'name', direction: 'asc' }
-]);
-
-// Clear sorting
+table.sortMultiple([{column:'team', direction:'asc'}, {column:'name', direction:'desc'}]);
 table.clearSort();
-
-// Listen for sort events
-table.on('sort', (column, direction) => {
-    console.log(`Sorted by ${column} ${direction}`);
-});
 ```
-
-[showcase-demo id="showcase/tables/sorting" title="Sorting" /]
 
 ## Filtering
 
-Filter data with text search or column-specific filters.
+Enable `filterPanel` for removable chips and Clear all. A column with `filterOptions` offers multiple choices. The full bundle uses Card Dropdowns and smaller builds can use a native multiple select. Use `editor: 'checkbox'` for booleans or `'date'` and `'number'` for inclusive ranges. Dates use YYYY-MM-DD. Leave either end blank for an open range. Use `highlight` for literal search and `regexSearch` for the optional regex switch.
 
 ```javascript
-// Global text search
-table.search('alice');
-
-// Column filter
-table.filter('role', 'Admin');
-table.filter('status', 'active', 'equals');
-
-// Filter operators
-table.filter('age', 25, 'gt');      // Greater than
-table.filter('age', 30, 'lt');      // Less than
-table.filter('age', 25, 'gte');     // Greater or equal
-table.filter('name', 'al', 'contains');
-
-// Custom filter function
-table.filterBy((row) => {
-    return row.age >= 25 && row.status === 'active';
-});
-
-// Clear filters
+table.search('Sam').filter('team', ['Sales', 'Design'], 'in');
+table.setSearchMode(true).search('^Sam');
+table.filterBy(row => row.id > 10);
 table.clearFilters();
-
-// Listen for filter events
-table.on('filter', (filters) => {
-    console.log('Active filters:', filters);
-});
 ```
+
+Other operators include `equals`, `contains`, `startsWith`, `endsWith`, `gt`, `gte`, `lt`, `lte`, `between` and `range`. A null value removes a column filter. `filterBy` runs locally and functions are excluded from saved views.
 
 ## Pagination
 
-Navigate through large datasets with pagination controls.
+The orders example simulates a server. Search or change pages while a request is pending. The newest response wins. A failed request shows Retry.
+
+[showcase-demo id="showcase/tables/pagination" title="Orders on demand" /]
 
 ```javascript
-// Create table with pagination
-const table = Domma.tables.create('#table', {
-    data: largeDataset,
-    pagination: true,
-    pageSize: 25
-});
-
-// Navigate pages
-table.page(1);          // Go to page 1 (0-indexed)
-table.nextPage();
-table.prevPage();
-table.firstPage();
-table.lastPage();
-
-// Change page size
-table.pageSize(50);
-
-// Get pagination info
-const info = table.pageInfo();
-// {
-//   currentPage: 0,
-//   pageSize: 25,
-//   totalPages: 10,
-//   totalRows: 250,
-//   startRow: 1,
-//   endRow: 25
-// }
-
-// Listen for page events
-table.on('page', (page, pageSize) => {
-    console.log(`Page ${page + 1}`);
-});
-```
-
-[showcase-demo id="showcase/tables/pagination" title="Pagination" /]
-
-## Row Selection
-
-Select single or multiple rows for bulk operations.
-
-```javascript
-// Enable selection
-const table = Domma.tables.create('#table', {
-    data: data,
-    selectable: true,
-    selectionMode: 'multiple'  // or 'single'
-});
-
-// Select rows
-table.select(0);           // Select first row
-table.select([0, 1, 2]);   // Select multiple rows
-table.selectAll();
-
-// Deselect
-table.deselect(0);
-table.deselectAll();
-
-// Toggle selection
-table.toggleSelect(0);
-
-// Get selected rows
-const selected = table.getSelected();
-// Returns array of selected row data
-
-const selectedIndices = table.getSelectedIndices();
-// Returns array of selected row indices
-
-// Listen for selection events
-table.on('select', (selectedRows, selectedIndices) => {
-    console.log(`${selectedRows.length} rows selected`);
-});
-```
-
-[showcase-demo id="showcase/tables/row-selection" title="Row Selection" /]
-
-## Data Management
-
-Add, update, and remove data dynamically.
-
-```javascript
-// Set all data
-table.setData(newDataArray);
-
-// Get all data (filtered/sorted state)
-const currentData = table.getData();
-
-// Get original data
-const originalData = table.getOriginalData();
-
-// Add rows
-table.addRow({ id: 100, name: 'New User' });
-[{ id: 101, name: 'Maya' }, { id: 102, name: 'Alex' }]
-    .forEach(row => table.addRow(row));
-
-// Update row
-table.updateRow(0, { name: 'Updated Name' });
-table.updateRow(0, newRowData, true);  // Replace entire row
-
-// Remove rows
-table.removeRow(0);
-[2, 1, 0].forEach(index => table.removeRow(index));
-
-// Clear all data
-table.setData([]);
-
-// Refresh table (re-render)
-table.refresh();
-```
-
-[showcase-demo id="showcase/tables/data-management" title="Data Management" /]
-
-## Export Panel
-
-Enable a built-in export toolbar with Copy/Download toggle and format buttons.
-
-```javascript
-// Enable export panel
-const table = Domma.tables.create('#my-table', {
-    data: myData,
-    columns: [...],
-    exportPanel: true,  // Enable the export toolbar
-    exportOptions: ['copy', 'csv', 'excel', 'json'],  // Choose which buttons to show
-    onExport: (info) => {
-        console.log(`Exported ${info.rowCount} rows as ${info.format}`);
+const orders = Domma.tables.create('#orders', {
+    columns: ['id', 'status'], pageSize: 25,
+    async dataSource({signal, ...query}) {
+        const response = await fetch('/orders/query', {
+            method: 'POST', signal, headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(query)
+        });
+        if (!response.ok) throw new Error('Orders unavailable');
+        return response.json();
     }
 });
-
-// The panel shows:
-// [ Copy (•)──Download ]  |  📋 Text  📄 CSV  📊 Excel  { } JSON
-//
-// Toggle LEFT  = Copy mode (copies to clipboard)
-// Toggle RIGHT = Download mode (downloads file)
+await orders.ready;
 ```
 
-### Export Panel Options
+The endpoint receives `page` (one-based), `pageSize`, `search`, `regex`, `sorts` and `filters`. Apply them on the server and return `{rows, total}` with the filtered count before paging. Respect the abort signal and use stable sorting. Selection, editing and totals cover the loaded page in this mode. Persist edits through your application before refreshing. `loadingSkeleton: true` also works for local tables awaiting `setData`.
 
-[table striped="true"]
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `exportPanel` | boolean | false | Show the export toolbar |
-| `exportOptions` | array | ['copy', 'csv', 'excel', 'json'] | Which export buttons to display |
-| `onExport` | function | null | Callback when data is exported |
-[/table]
+## Row selection
 
-## Column Visibility
+Select jobs across pages. The header covers all filtered local rows. Actions receive matching checked rows and the table instance. A hidden selection stays selected until cleared. Without a unique key, use the actual row object for the current dataset. Ambiguous key operations are ignored.
 
-Enable a dropdown to show/hide columns dynamically. Users can toggle column visibility without reloading the table.
+[showcase-demo id="showcase/tables/row-selection" title="Manage vacancies" /]
 
 ```javascript
-// Enable column toggle dropdown
-const table = Domma.tables.create('#my-table', {
-    data: myData,
-    columns: [
-        { key: 'id', title: 'ID' },
-        { key: 'name', title: 'Name' },
-        { key: 'email', title: 'Email', visible: false },  // Hidden by default
-        { key: 'role', title: 'Role' }
-    ],
-    columnToggle: true  // Enable the Columns dropdown
-});
-
-// Programmatic control
-table.showColumn('email');      // Show a hidden column
-table.hideColumn('role');       // Hide a visible column
-table.toggleColumn('name');     // Toggle visibility
-
-// Get column info
-table.getVisibleColumns();      // Array of visible column configs
-table.getHiddenColumns();       // Array of hidden column configs
-table.getColumns();             // All columns
+table.select([12, 8]);
+table.updateRows(table.getSelected().map(row => ({id: row.id, values: {team: 'Sales'}})));
+table.removeRows(table.getSelected());
+table.undo();
 ```
 
-### Column Visibility Options
+## Data management
 
-[table striped="true"]
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `columnToggle` | boolean | false | Show the Columns dropdown in the toolbar |
-| `regexSearch` | boolean | false | Show the regex toggle button next to search input |
-| `visible` (column) | boolean | true | Initial visibility of a column |
-[/table]
+Both the table and column need `editable: true`. Double-click a value and try a negative quantity. Press Enter to save or Escape to cancel. `editMode: 'manual'` adds Save and Cancel. The default commits on blur. Editors support text, number, date, checkbox and select. A validator returns true for valid input or a message for invalid input.
 
-[showcase-demo id="showcase/tables/column-visibility-options" title="Column Visibility Options" /]
-
-## Stripe Styling Configuration
-
-Customise row stripe and hover colours using named variants or custom hex/RGB values.
+[showcase-demo id="showcase/tables/data-management" title="Editable spreadsheet" /]
 
 ```javascript
-// Named variants (uses CSS variables)
-const table1 = Domma.tables.create('#table', {
-    data: data,
-    striped: true,
-    evenRowColor: 'lighter',   // var(--dm-gray-100)
-    oddRowColor: 'light',      // var(--dm-gray-200)
-    hoverColor: 'medium'       // var(--dm-gray-300)
-});
-
-// Custom hex colors
-const table2 = Domma.tables.create('#table', {
-    data: data,
-    striped: true,
-    evenRowColor: '#ffffff',
-    oddRowColor: '#f9f9f9',
-    hoverColor: '#e6f2ff'
-});
-
-// Semantic tints
-const table3 = Domma.tables.create('#table', {
-    data: data,
-    striped: true,
-    evenRowColor: 'none',
-    oddRowColor: 'primary-tint',
-    hoverColor: 'light'
-});
-
-// Named variants: 'none', 'lighter', 'light', 'medium', 'dark',
-//                 'primary-tint', 'success-tint', 'warning-tint',
-//                 'danger-tint', 'info-tint'
+table.updateRow(0, {name: 'Samantha'}); // Original index, even after sorting
+table.updateRowById(8, {name: 'Aliya'}); // Numeric key
+table.removeRowById(12);
+table.addRows([{id: 20, name: 'Morgan', team: 'Sales'}]);
 ```
 
-### Stripe Colour Options
+Numeric `updateRow` and `removeRow` arguments refer to original positions. String arguments are keys. Pass true as the third argument to `updateRow` for whole-row replacement. Dirty indicators mark added and changed rows. Use `markClean()` after saving to clear indicators and history. `undoLimit` defaults to 10 batches. Keep track of deletions in the application.
 
-[table striped="true"]
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `evenRowColor` | string | `null` (transparent) | Colour for even rows (0, 2, 4...). Named variant or hex/rgb value. |
-| `oddRowColor` | string | `null` ('#f9f9f9') | Colour for odd rows (1, 3, 5...). Named variant or hex/rgb value. |
-| `hoverColor` | string | `null` ('#f0f0f0') | Colour for row hover state. Named variant or hex/rgb value. |
-[/table]
+## Column visibility
 
-[showcase-demo id="showcase/tables/stripe-colour-options" title="Stripe Colour Options" /]
+Scroll through 10,000 assets, drag column headings, resize a column by its edge or use arrow keys on a resize handle. The first column is pinned. `columnToggle` lets you hide individual columns.
 
-## Export Methods
+[showcase-demo id="showcase/tables/column-visibility-options" title="Virtual asset register" /]
 
-Programmatically export data in various formats.
+Use `virtual: true` with a fixed `rowHeight` and viewport `height` for single-line local rows. This replaces pagination. Grouping, detail rows, mobile cards and remote data use normal rendering instead. `stickyHeader` also works without virtual scrolling. Choose compact, comfortable or spacious `density`.
+
+`persistSettings` remembers layout, sorting and page size. `savedViews` adds named snapshots of those settings, search and column filters. Give each table its own `storageKey` or container ID. Settings stay in browser storage.
+
+## Stripe styling configuration
+
+Set `striped`, `evenRowColor`, `oddRowColor` and `hoverColor`. Use `groupBy` to bring related rows together. Column `aggregate` accepts sum, count, avg, min or max. Subtotals cover each group on the page. The footer covers the filtered local rows or the loaded remote page.
+
+[showcase-demo id="showcase/tables/stripe-colour-options" title="Finance by team" /]
+
+## Export methods
+
+Enable `exportPanel`, `exportScopes` and `printable`. Select a row, filter it out and compare Selected with Filtered. Automatic export uses the full selection if present, otherwise the filtered dataset or loaded remote page. Printing includes filtered local rows or the loaded page.
+
+[showcase-demo id="showcase/tables/export-methods" title="Export jobs" /]
 
 ```javascript
-// Copy to clipboard
-table.copyToClipboard();        // Tab-separated (paste into Excel)
-table.copyToClipboard('csv');   // CSV format
-table.copyToClipboard('json');  // JSON format
-
-// Get data as string
-const csv = table.toCSV();      // CSV string
-const json = table.toJSON();    // JSON string
-const excel = table.toExcel();  // HTML table (Excel-compatible)
-
-// Download files
-table.download('csv', 'users.csv');
-table.download('excel', 'users.xls');
-table.download('json', 'users.json');
-
-// Export callback
-table.on('export', (info) => {
-    console.log(`Exported ${info.rowCount} rows as ${info.format}`);
-});
+table.download('xlsx', 'people.xlsx', {scope:'all'});
+const csv = table.toCSV({scope:'page'});
+await table.copyToClipboard('json', {scope:'selected'});
 ```
 
-[showcase-demo id="showcase/tables/export-methods" title="Export Methods" /]
+Scopes are `auto`, `page`, `selected`, `filtered` and `all`. Visible columns are exported. XLSX always downloads a workbook. The older `excel` option keeps its HTML-based .xls output. Use `await orders.downloadScope('xlsx', 'filtered')` for remote results across pages. This fetches the complete result into memory. For very large exports use a server download.
 
 ## Events
 
-Listen to table events for custom behavior.
-
 ```javascript
-// Available events
-table.on('sort', (column, direction) => { });
-table.on('filter', (activeFilters) => { });
-table.on('search', (query) => { });
-table.on('page', (page, pageSize) => { });
-table.on('select', (rows, indices) => { });
-table.on('edit', (row, column, oldValue, newValue) => { });
-table.on('render', () => { });
-table.on('dataChange', (data) => { });
-
-// Remove event listener
-table.off('sort', handler);
-
-// One-time listener
-table.once('render', () => {
-    console.log('Table rendered for the first time');
-});
+table.on('page', info => console.log(info.page, info.totalRows));
+table.on('select', (rows, indices) => console.log(rows, indices));
+table.on('edit', ({row, column, oldValue, newValue}) => console.log(row.id, column, oldValue, newValue));
+table.off('page');
 ```
 
-## Declarative Table Configuration
-
-While tables use `Domma.tables.create()`, you can still leverage Domma's config engine to declaratively manage table setups, event handlers, and interactions.
-
-### Centralized Table Config
-
-```javascript
-// Define all table configurations in one place
-const tableConfigs = {
-    users: {
-        selector: '#users-table',
-        options: {
-            data: userData,
-            columns: [
-                { key: 'id', title: 'ID', sortable: true },
-                { key: 'name', title: 'Name', sortable: true },
-                { key: 'email', title: 'Email', sortable: true },
-                { key: 'role', title: 'Role', filterable: true }
-            ],
-            pagination: true,
-            pageSize: 20,
-            selectable: true,
-            exportPanel: true
-        },
-        events: {
-            select: (rows) => {
-                console.log(`${rows.length} users selected`);
-            },
-            edit: (row, column, oldVal, newVal) => {
-                // Save to server
-                api.updateUser(row.id, { [column]: newVal });
-            }
-        }
-    },
-    products: {
-        selector: '#products-table',
-        options: {
-            data: productData,
-            columns: [
-                { key: 'sku', title: 'SKU', sortable: true },
-                { key: 'name', title: 'Product', sortable: true },
-                { key: 'price', title: 'Price', sortable: true, render: (val) => `$${val}` },
-                { key: 'stock', title: 'Stock', sortable: true }
-            ],
-            pagination: true,
-            pageSize: 50
-        }
-    }
-};
-
-// Initialize all tables
-Object.values(tableConfigs).forEach(config => {
-    const table = Domma.tables.create(config.selector, config.options);
-
-    // Attach event handlers
-    if (config.events) {
-        Object.entries(config.events).forEach(([event, handler]) => {
-            table.on(event, handler);
-        });
-    }
-});
-```
-
-### Using $.setup() for Table Containers
-
-```javascript
-// Enhance table containers with config engine
-$.setup({
-    '.table-container': {
-        initial: {
-            css: {
-                background: 'var(--dm-gray-50)',
-                padding: 'var(--dm-space-4)',
-                borderRadius: 'var(--dm-radius-lg)'
-            }
-        },
-        events: {
-            ready: (e, $el) => {
-                // Create table when container is ready
-                const tableId = $el.find('table').attr('id');
-                const config = tableConfigs[tableId];
-
-                if (config) {
-                    const table = Domma.tables.create(`#${tableId}`, config.options);
-                    $el.data('tableInstance', table);
-                }
-            }
-        }
-    },
-
-    '#export-controls': {
-        events: {
-            'click .export-btn': (e, $el) => {
-                const format = $(e.target).data('format');
-                const table = $('.table-container').data('tableInstance');
-
-                if (table) {
-                    table.download(format);
-                    Domma.elements.toast.success(`Exported as ${format.toUpperCase()}`);
-                }
-            }
-        }
-    }
-});
-```
-
-### Dynamic Table Factory
-
-```javascript
-// Create a reusable table factory with config
-class TableFactory {
-    static presets = {
-        users: {
-            columns: [
-                { key: 'id', title: 'ID', sortable: true },
-                { key: 'name', title: 'Name', sortable: true },
-                { key: 'email', title: 'Email', sortable: true, editable: true },
-                { key: 'role', title: 'Role', filterable: true }
-            ],
-            pagination: true,
-            pageSize: 20,
-            exportPanel: true
-        },
-        products: {
-            columns: [
-                { key: 'sku', title: 'SKU', sortable: true },
-                { key: 'name', title: 'Product', sortable: true },
-                { key: 'price', title: 'Price', sortable: true, render: (val) => `$${val}` },
-                { key: 'stock', title: 'Stock', sortable: true }
-            ],
-            pagination: true,
-            pageSize: 50
-        }
-    };
-
-    static create(selector, preset, data, customOptions = {}) {
-        const presetConfig = this.presets[preset];
-        if (!presetConfig) {
-            throw new Error(`Unknown preset: ${preset}`);
-        }
-
-        return Domma.tables.create(selector, {
-            ...presetConfig,
-            ...customOptions,
-            data
-        });
-    }
-}
-
-// Usage - clean and declarative
-const usersTable = TableFactory.create('#users', 'users', userData);
-const productsTable = TableFactory.create('#products', 'products', productData, {
-    pageSize: 100  // Override preset
-});
-```
-
-### State-Driven Table Management
-
-```javascript
-// Use Domma models for reactive table state
-const tableState = M.create({
-    data: { type: 'array', default: [] },
-    sortColumn: { type: 'string', default: '' },
-    sortDirection: { type: 'string', default: 'asc' },
-    currentPage: { type: 'number', default: 1 },
-    pageSize: { type: 'number', default: 20 },
-    selectedRows: { type: 'array', default: [] }
-});
-
-// Create table
-const table = Domma.tables.create('#state-table', {
-    data: tableState.get('data'),
-    pageSize: tableState.get('pageSize'),
-    pagination: true
-});
-
-// Sync table events with state
-table.on('sort', (column, direction) => {
-    tableState.set({ sortColumn: column, sortDirection: direction });
-});
-
-table.on('page', (page) => {
-    tableState.set({ currentPage: page });
-});
-
-table.on('select', (rows) => {
-    tableState.set({ selectedRows: rows });
-});
-
-// React to state changes
-tableState.onChange('data', (newData) => {
-    table.setData(newData);
-});
-
-tableState.onChange('selectedRows', (rows) => {
-    $('#selection-count').text(`${rows.length} selected`);
-});
-```
-
-### Benefits of Configuration-Driven Tables
-
-- **Maintainability** - All table configs in centralized location
-- **Reusability** - Share column definitions and presets across tables
-- **Testability** - Easy to test config objects independently
-- **Type Safety** - Config validation before table creation
-- **State Management** - Integrate with reactive models for data flow
-
-### Imperative vs Configuration-Driven
-
-Imperative (Scattered)
-
-```javascript
-// Table 1
-const table1 = Domma.tables.create('#t1', {
-    data: data1,
-    columns: [/*...*/],
-    pagination: true
-});
-
-table1.on('select', (rows) => {
-    console.log(rows);
-});
-
-// Table 2 - elsewhere in code
-const table2 = Domma.tables.create('#t2', {
-    data: data2,
-    columns: [/*...*/],
-    pageSize: 50
-});
-
-// Configurations spread out
-```
-
-Configuration-Driven (Centralized)
-
-```javascript
-// One config object
-const config = {
-    table1: {
-        selector: '#t1',
-        options: {
-            data: data1,
-            columns: [/*...*/],
-            pagination: true
-        },
-        events: {
-            select: (rows) => console.log(rows)
-        }
-    },
-    table2: {
-        selector: '#t2',
-        options: { data: data2, pageSize: 50 }
-    }
-};
-
-// Single init
-initTables(config);
-```
-
-## Complete Method Reference
-
-### Data Methods
-
-setData()
-
-getData()
-
-addRow()
-
-updateRow()
-
-removeRow()
-
-refresh()
-
-### Sorting Methods
-
-sort()
-
-sortMultiple()
-
-clearSort()
-
-### Filtering Methods
-
-search()
-
-filter()
-
-filterBy()
-
-clearFilters()
-
-### Pagination Methods
-
-page()
-
-pageSize()
-
-nextPage()
-
-prevPage()
-
-firstPage()
-
-lastPage()
-
-pageInfo()
-
-### Selection Methods
-
-select()
-
-deselect()
-
-selectAll()
-
-deselectAll()
-
-toggleSelect()
-
-getSelected()
-
-### Column Methods
-
-showColumn()
-
-hideColumn()
-
-toggleColumn()
-
-getColumns()
-
-getVisibleColumns()
-
-getHiddenColumns()
-
-### Export Methods
-
-toCSV()
-
-toJSON()
-
-toExcel()
-
-download()
-
-copyToClipboard()
-
-### Event Methods
-
-on()
-
-off()
-
-### Static Methods
-
-tables.create()
-
-tables.get()
-
-tables.destroy()
+Each event has a single callback slot. The constructor also accepts `onSort`, `onFilter`, `onPageChange`, `onSelect`, `onEdit`, `onRender`, `onExport` and `onError`.
+
+## Method reference
+
+- **Data** - `getData()` returns the current page, `getFilteredData()` all local matches and `getOriginalData()` the current underlying records in source order. Use `setData`, `addRow`, `addRows`, `updateRow`, `updateRowById`, `updateRows`, `removeRow`, `removeRowById` and `removeRows` to change records.
+- **Editing** - `editCell(pageIndex, key)`, `saveEdits`, `cancelEdits`, `getDirtyRows`, `undo`, `markClean`.
+- **Paging** - `page`, `pageSize`, `firstPage`, `prevPage`, `nextPage`, `lastPage`, `pageInfo`, `getQuery`.
+- **Selection** - `select`, `deselect`, `toggleSelect`, `selectAll`, `deselectAll`, `isSelected`, `getSelected` and `getSelectedIndices`. The last two return matching selections and original indices respectively.
+- **Layout** - `getColumns`, `showColumn`, `hideColumn`, `toggleColumn`, `getVisibleColumns`, `getHiddenColumns`, `resizeColumn`, `moveColumn(key, position)`, `pinColumn(key, pinned)`.
+- **Settings** - `saveView`, `getViews`, `loadView`, `deleteView`, `clearSettings`.
+- **Output** - `toCSV`, `toJSON`, `toExcel`, `toXLSX`, `download`, `downloadScope`, `copyToClipboard`, `print`.
+- **Lifecycle** - `setLoading`, `isLoading`, `refresh`, `render`, `destroy`. The `Domma.tables` factory exposes `create`, `get`, `destroy` and `destroyAll`.

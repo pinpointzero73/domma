@@ -82,3 +82,17 @@ const namedGroup = E.buttonGroup('#view', {named: true});
 const namedValue: string | string[] | null = namedGroup ? namedGroup.getValue() : null;
 namedGroup?.setValue('list');
 E.button('#save', {variant: 'primary', icon: 'save'})?.loading().progress(75).success();
+
+// Tables use IDs for batch operations and preserve positional updates.
+const jobsTable = Domma.tables.create('#jobs', {
+    columns: [{key:'pay', editor:'number', validate:value => value >= 0, aggregate:'sum'}],
+    dataSource: async ({page, signal}) => {
+        signal.throwIfAborted();
+        return {rows: [{id:page, pay:100}], total:1};
+    },
+    onSelect: (rows, indices) => console.log(rows[0], indices[0])
+});
+jobsTable.updateRow(0, {pay:75}).updateRowById(1, {pay:90}).removeRows([1, 'other']);
+const jobsWorkbook: Blob = jobsTable.toXLSX({scope:'selected'});
+// @ts-expect-error - unsupported export scope
+jobsTable.download('xlsx', 'jobs.xlsx', {scope:'archived'});

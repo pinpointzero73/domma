@@ -28,7 +28,7 @@
             <h2 class="text-xl font-semibold">Creating Tables</h2>
         </div>
         <div class="card-body">
-            <p class="mb-4">Transform a table element into an interactive data grid.</p>
+            <p class="mb-4">Use an empty container for your grid. <a href="https://dommajs.org/showcase/tables#table-builder">Open the Tables builder</a>.</p>
 
             <pre class="code-block language-javascript">
 // Create a table instance
@@ -243,7 +243,7 @@ const sortState = table.getSortState();
 // { column: 'name', direction: 'asc' }
 
 // Listen for sort events
-table.on('sort', (column, direction) => {
+table.on('sort', ({column, direction}) => {
     console.log(`Sorted by ${column} ${direction}`);
 });
 </pre>
@@ -316,7 +316,7 @@ const table = Domma.tables.create('#table', {
 });
 
 // Navigate pages
-table.page(1);          // Go to page 1 (0-indexed)
+table.page(1);          // Go to page 1 (1-indexed)
 table.nextPage();
 table.prevPage();
 table.firstPage();
@@ -328,7 +328,7 @@ table.pageSize(50);
 // Get pagination info
 const info = table.pageInfo();
 // {
-//   currentPage: 0,
+//   page: 1,
 //   pageSize: 25,
 //   totalPages: 10,
 //   totalRows: 250,
@@ -337,8 +337,8 @@ const info = table.pageInfo();
 // }
 
 // Listen for page events
-table.on('page', (page, pageSize) => {
-    console.log(`Page ${page + 1}`);
+table.on('page', ({page, pageSize}) => {
+    console.log(`Page ${page}`);
 });
 </pre>
 
@@ -377,16 +377,16 @@ const table = Domma.tables.create('#table', {
 });
 
 // Select rows
-table.select(0);           // Select first row
-table.select([0, 1, 2]);   // Select multiple rows
+table.select(1);           // Select by ID
+table.select([1, 2, 3]);   // Select multiple rows
 table.selectAll();
 
 // Deselect
-table.deselect(0);
+table.deselect(1);
 table.deselectAll();
 
 // Toggle selection
-table.toggleSelect(0);
+table.toggleSelect(1);
 
 // Get selected rows
 const selected = table.getSelected();
@@ -421,11 +421,11 @@ table.on('select', (selectedRows, selectedIndices) => {
 // Set all data
 table.setData(newDataArray);
 
-// Get all data (filtered/sorted state)
+// Get the current page
 const currentData = table.getData();
 
 // Get original data
-const originalData = table.getData(true);
+const originalData = table.getOriginalData();
 
 // Add rows
 table.addRow({ id: 100, name: 'New User', ... });
@@ -437,10 +437,10 @@ table.updateRow(0, newRowData, true);  // Replace entire row
 
 // Remove rows
 table.removeRow(0);
-table.removeRows([0, 1, 2]);
+table.removeRows([1, 2, 3]); // IDs
 
 // Clear all data
-table.clear();
+table.setData([]);
 
 // Refresh table (re-render)
 table.refresh();
@@ -727,22 +727,15 @@ table.on('export', (info) => {
 
             <pre class="code-block language-javascript">
 // Available events
-table.on('sort', (column, direction) => { });
+table.on('sort', ({column, direction}) => { });
 table.on('filter', (activeFilters) => { });
-table.on('search', (query) => { });
-table.on('page', (page, pageSize) => { });
+table.on('page', ({page, pageSize}) => { });
 table.on('select', (rows, indices) => { });
-table.on('edit', (row, column, oldValue, newValue) => { });
+table.on('edit', ({row, column, oldValue, newValue}) => { });
 table.on('render', () => { });
-table.on('dataChange', (data) => { });
 
 // Remove event listener
-table.off('sort', handler);
-
-// One-time listener
-table.once('render', () => {
-    console.log('Table rendered for the first time');
-});
+table.off('sort');
 </pre>
         </div>
     </section>
@@ -927,11 +920,11 @@ const table = Domma.tables.create('#state-table', {
 });
 
 // Sync table events with state
-table.on('sort', (column, direction) => {
+table.on('sort', ({column, direction}) => {
     tableState.set({ sortColumn: column, sortDirection: direction });
 });
 
-table.on('page', (page) => {
+table.on('page', ({page}) => {
     tableState.set({ currentPage: page });
 });
 
@@ -1095,7 +1088,6 @@ initTables(config);
             <div class="tables-method-grid mb-4">
                 <span class="tables-method-item">on()</span>
                 <span class="tables-method-item">off()</span>
-                <span class="tables-method-item">once()</span>
             </div>
 
             <h4 class="tables-category-title">Static Methods</h4>
@@ -1295,13 +1287,19 @@ initTables(config);
     $('#clear-sort').on('click', () => table.clearSort());
 
     // Selection buttons
+    $('#page-size').on('change', function () { table.pageSize(Number(this.value)); });
+    $('#first-page').on('click', () => table.firstPage());
+    $('#prev-page').on('click', () => table.prevPage());
+    $('#next-page').on('click', () => table.nextPage());
+    $('#last-page').on('click', () => table.lastPage());
+
     $('#select-all').on('click', () => table.selectAll());
     $('#deselect-all').on('click', () => table.deselectAll());
     $('#delete-selected').on('click', function () {
         const selected = table.getSelected();
         if (selected.length && confirm(`Delete ${selected.length} row(s)?`)) {
             // Remove by row key (id)
-            selected.forEach(row => table.removeRow(row.id));
+            table.removeRows(selected);
         }
     });
 
@@ -1327,7 +1325,7 @@ initTables(config);
     });
 
     $('#remove-last').on('click', function () {
-        const data = table.getData();
+        const data = table.getOriginalData();
         if (data.length > 0) {
             table.removeRow(data.length - 1);
         }
@@ -1338,7 +1336,8 @@ initTables(config);
     $('#export-excel').on('click', () => table.download('excel', 'users.xls'));
     $('#export-json').on('click', () => table.download('json', 'users.json'));
     $('#copy-clipboard').on('click', async function () {
-        await table.copyToClipboard();
+        try { await table.copyToClipboard(); }
+        catch { $(this).text('Copy failed'); return; }
         $(this).text('Copied!').addClass('btn-success').removeClass('btn-outline');
         setTimeout(() => {
             $(this).text('Copy to Clipboard').removeClass('btn-success').addClass('btn-outline');
