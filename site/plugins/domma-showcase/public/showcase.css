@@ -23,3 +23,23 @@
 /* Let a wide panel extend beyond the example and its code tabs. */
 .showcase-demo[data-demo="showcase/elements/navbar/card-dropdowns"] { overflow: visible; }
 .showcase-demo .catalogue-nav { position: relative; z-index: 2; }
+
+/* Buttons playground. Keep the floating sample inside its own preview. */
+.showcase-demo[data-demo^="showcase/elements/button/"] { overflow: visible; }
+.button-lab { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.5rem; container-type: inline-size; }
+.bl-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; align-content: start; }
+.bl-controls label { display: grid; gap: .35rem; font-size: .82rem; font-weight: 600; min-width: 0; }
+.bl-controls :is(input, select) { box-sizing: border-box; padding: .6rem; width: 100%; min-width: 0; font: inherit; font-weight: 400; border-radius: .5rem; border: 1px solid var(--dm-border); color: var(--dm-text); background: var(--dm-surface); }
+.bl-stage { display: grid; position: relative; align-content: center; padding: 1.5rem; min-height: 13rem; background: var(--dm-surface); color: var(--dm-text); border: 1px solid var(--dm-border); border-radius: 1rem; text-align: center; }
+.bl-stage .btn-floating { position: absolute; }
+.bl-stage .btn-split:has(.btn-floating) { position: absolute; inset: auto 1.5rem 1.5rem auto; }
+.bl-stage .btn-split .btn-floating { position: static; }
+.bl-target { min-width: 0; overflow-wrap: anywhere; }
+.bl-status { position: absolute; inset: 1rem 0 auto; font-size: .8rem; color: var(--dm-text); }
+.bl-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 1rem 0 .65rem; font-size: .85rem; }
+.bl-source { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; margin: 0; font-size: .8rem; background: var(--dm-hover-bg); color: var(--dm-text); border-radius: .75rem; max-height: 16rem; overflow: auto; }
+.bl-source code { white-space: inherit; font-size: inherit; color: inherit; background: transparent; padding: 0; }
+@container (max-width: 39rem) {
+    .bl-controls, .bl-output { grid-column: 1 / -1; }
+    .bl-output { min-width: 0; }
+}

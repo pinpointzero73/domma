@@ -224,6 +224,13 @@
     "keywords": ["navigation", "path", "trail", "hierarchy", "E.breadcrumbs"]
   },
   {
+    "title": "Buttons",
+    "description": "Button builder, feedback states, icons and split actions",
+    "category": "Elements",
+    "url": "showcase/elements/button/index.html",
+    "keywords": ["button", "builder", "loading", "split", "E.button"]
+  },
+  {
     "title": "Button Group",
     "description": "Grouped radio and checkbox button controls for inline option selection",
     "category": "Elements",

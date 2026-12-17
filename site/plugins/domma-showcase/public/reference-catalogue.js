@@ -152,6 +152,10 @@ export const pages = {
         "title": "Button Group",
         "description": "Combine multiple buttons into a unified component for toggle controls, view switchers, and option selection"
     },
+    "elements/button": {
+        "title": "Buttons",
+        "description": "Build and try Domma buttons, copy HTML and JavaScript, and combine actions with card menus."
+    },
     "elements/card": {
         "title": "Card",
         "description": "Flexible content containers with optional headers, footers, hover effects, and collapsible functionality"

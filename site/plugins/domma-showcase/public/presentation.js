@@ -1,4 +1,4 @@
-import {pages, methods} from './reference-catalogue.js?v=0999b603e1f7';
+import {pages, methods} from './reference-catalogue.js?v=876ee1e76b96';
 
 const METHOD = /^\.?[A-Za-z_$][\w.$]*(?:\([^\n]*\))?$/;
 const nameOf = text => text.replace(/^\./, '').split('(')[0].split('.').at(-1);

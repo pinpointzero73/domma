@@ -1125,6 +1125,24 @@
     "note": "Showcase: prose + [showcase-demo]"
   },
   {
+    "old": "/showcase/elements/button/",
+    "new": "/showcase/elements/button",
+    "status": 200,
+    "action": "keep",
+    "file": "showcase/elements/button/index.html",
+    "title": "Buttons - Elements - Domma Showcase",
+    "note": "Showcase: prose + [showcase-demo] (served as is)"
+  },
+  {
+    "old": "/showcase/elements/button/index.html",
+    "new": "/showcase/elements/button",
+    "status": 301,
+    "action": "keep",
+    "file": "showcase/elements/button/index.html",
+    "title": "Buttons - Elements - Domma Showcase",
+    "note": "Showcase: prose + [showcase-demo]"
+  },
+  {
     "old": "/showcase/elements/button-group/",
     "new": "/showcase/elements/button-group",
     "status": 200,

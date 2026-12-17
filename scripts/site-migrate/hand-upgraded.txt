@@ -146,3 +146,8 @@ showcase/i18n/welcome-to-the-shop
 showcase/elements/elements
 pages/showcase/elements/navbar.md
 showcase/elements/navbar/card-dropdowns
+pages/showcase/elements/button.md
+pages/showcase/elements/button-group.md
+showcase/elements/button/builder
+showcase/elements/button/toolbar
+showcase/elements/button-group/programmatic-control

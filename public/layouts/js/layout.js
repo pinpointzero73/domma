@@ -1236,7 +1236,7 @@ function loadCelebrate() {
             dom: 'DOM', utils: 'Utils', http: 'HTTP', css: 'CSS',
             faq: 'FAQs', api: 'API', spa: 'SPA', mpa: 'MPA',
             'theme-roller': 'Theme Roller', 'page-roller': 'Page Roller',
-            'button-group': 'Button Group', 'back-to-top': 'Back to Top',
+            button: 'Buttons', 'button-group': 'Button Group', 'back-to-top': 'Back to Top',
             'cookie-consent': 'Cookie Consent',
             'desktop-notification': 'Desktop Notification',
             'print-to-pdf': 'Print to PDF',

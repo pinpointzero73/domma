@@ -65,6 +65,11 @@
           "slug": "breadcrumbs"
         },
         {
+          "text": "Buttons",
+          "url": "../button/index.html",
+          "slug": "button"
+        },
+        {
           "text": "Button Group",
           "url": "../button-group/index.html",
           "slug": "button-group"
