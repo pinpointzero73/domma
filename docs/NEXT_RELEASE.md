@@ -4,7 +4,7 @@
 - Navigate with arrows, Home, End and typeahead. Escape clears search, steps back or returns focus to the trigger.
 - Keep long dropdowns within the viewport. Restore focus to the correct context menu parent and add a back button when flyouts overlap.
 - Update TypeScript declarations and add interactive builders with copyable examples.
-- Navigate with arrows, Home and End. Enable manual activation to move focus before selecting.
+- Tabs: navigate with arrows, Home and End. Enable manual activation to move focus before selecting.
 - Add optional scrolling, wrapping, saved selection, change guards and lazy panels with cancellation and retry.
 - Keep nested tab sets independent and ignore invalid or disabled targets. Support the documented activeIndex alias and boolean animation settings.
 - Update types, fix the dynamic content demo and add a Tabs builder.
