@@ -1,3 +1,10 @@
+### v1.9.0 - Dialogs, ratings and repeatable text (2026-12-17)
+
+- Forms and wizards now support a five-point rating and repeatable text fields. Existing field types keep their value contracts.
+- Try both controls in the Forms showcase.
+
+- Dialogs support typed confirmations, prompt validation, asynchronous actions and inline retry messages. Focus handling, accessible names, reduced motion and small-screen layouts have been improved.
+
 ### v1.8.0 - Forms, Card Dropdowns and conditional fields (2026-12-17)
 
 * Try the [Forms builder](https://dommajs.org/showcase/forms) and copy a working blueprint. Use Navbar Card Dropdowns for single or multiple choices, with icons, descriptions and keyboard controls.
