@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.11.0",
+      "title": "Dropdowns, Context Menus and Tabs",
+      "description": "Try the [Dropdown builder](/showcase/elements/dropdown) to search nested choices and select several topics without reopening the menu. Use the [Context menu builder](/showcase/elements/context-menu) to explore file actions by keyboard, mouse or touch.\n\nExplore the [Tabs builder](/showcase/elements/tabs). Try a scrolling strip, wrapped labels or a vertical list. Remember your selection, load panels on demand and retry a failed request without leaving the tab.",
+      "date": "2026-12-17"
+    },
+    {
       "year": "v1.10.0",
       "title": "Modals and Slideovers",
       "description": "Try the [Modal builder](/showcase/elements/modal) and [Slideover builder](/showcase/elements/slideover). Resize a panel, protect unsaved changes and retry a failed save without losing your edits. Open a modal over a slideover and press Escape to return to the panel underneath.",
@@ -739,5 +745,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.10.0"
+  "latestVersion": "v1.11.0"
 }

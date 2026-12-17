@@ -1,3 +1,14 @@
+### v1.11.0 - Dropdowns, Context Menus and Tabs (2026-12-17)
+
+- Add optional search across nested dropdown choices and multiple selection with checked items. Keep existing single-select values and callbacks.
+- Navigate with arrows, Home, End and typeahead. Escape clears search, steps back or returns focus to the trigger.
+- Keep long dropdowns within the viewport. Restore focus to the correct context menu parent and add a back button when flyouts overlap.
+- Update TypeScript declarations and add interactive builders with copyable examples.
+- Tabs: navigate with arrows, Home and End. Enable manual activation to move focus before selecting.
+- Add optional scrolling, wrapping, saved selection, change guards and lazy panels with cancellation and retry.
+- Keep nested tab sets independent and ignore invalid or disabled targets. Support the documented activeIndex alias and boolean animation settings.
+- Update types, fix the dynamic content demo and add a Tabs builder.
+
 ### v1.10.0 - Modals and Slideovers (2026-12-17)
 
 - Coordinate Escape, focus and stacking across modals and slideovers. Restore page scrolling when the last slideover closes.
