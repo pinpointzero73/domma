@@ -3,7 +3,8 @@
  * `boolean`/`checkbox` are one checkbox; `select`/`radio`/`checkbox-group`/`multiselect`/`chooser` take `options`;
  * `slider` is an E.rangeSlider (as is `range` with `formConfig.slider`); `dropzone` is an E.dropzone (value: File[]);
  * `signature` is an E.signature pad (value: base64 PNG).
- * @typedef {'string'|'email'|'password'|'number'|'integer'|'float'|'boolean'|'checkbox'|'date'|'datetime'|'time'|'url'|'tel'|'color'|'range'|'file'|'hidden'|'signature'|'select'|'multiselect'|'card-dropdown'|'textarea'|'radio'|'checkbox-group'|'chooser'|'slider'|'dropzone'|(string & {})} FormFieldType
+ * `rating` returns a string from 1 to 5. `repeater` returns up to 20 text rows.
+ * @typedef {'string'|'email'|'password'|'number'|'integer'|'float'|'boolean'|'checkbox'|'date'|'datetime'|'time'|'url'|'tel'|'color'|'range'|'file'|'hidden'|'signature'|'select'|'multiselect'|'rating'|'repeater'|'card-dropdown'|'textarea'|'radio'|'checkbox-group'|'chooser'|'slider'|'dropzone'|(string & {})} FormFieldType
  */
 /**
  * A choice for select / radio / checkbox-group / multiselect / chooser fields. A plain string is both the
@@ -423,6 +424,7 @@ export class Forma {
     _bindEvents(formElement: HTMLElement): void;
     _events: AbortController | undefined;
     _pressingAction: boolean | undefined;
+    _repeats: any;
     _cards: {} | undefined;
     _conditional: string[] | undefined;
     /** @private */
@@ -616,8 +618,9 @@ export namespace forms {
  * `boolean`/`checkbox` are one checkbox; `select`/`radio`/`checkbox-group`/`multiselect`/`chooser` take `options`;
  * `slider` is an E.rangeSlider (as is `range` with `formConfig.slider`); `dropzone` is an E.dropzone (value: File[]);
  * `signature` is an E.signature pad (value: base64 PNG).
+ * `rating` returns a string from 1 to 5. `repeater` returns up to 20 text rows.
  */
-export type FormFieldType = "string" | "email" | "password" | "number" | "integer" | "float" | "boolean" | "checkbox" | "date" | "datetime" | "time" | "url" | "tel" | "color" | "range" | "file" | "hidden" | "signature" | "select" | "multiselect" | "card-dropdown" | "textarea" | "radio" | "checkbox-group" | "chooser" | "slider" | "dropzone" | (string & {});
+export type FormFieldType = "string" | "email" | "password" | "number" | "integer" | "float" | "boolean" | "checkbox" | "date" | "datetime" | "time" | "url" | "tel" | "color" | "range" | "file" | "hidden" | "signature" | "select" | "multiselect" | "rating" | "repeater" | "card-dropdown" | "textarea" | "radio" | "checkbox-group" | "chooser" | "slider" | "dropzone" | (string & {});
 /**
  * A choice for select / radio / checkbox-group / multiselect / chooser fields. A plain string is both the
  * value and (capitalised) the label. Chooser options also read icon, description, badge, tooltip, etc.

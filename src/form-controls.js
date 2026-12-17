@@ -174,3 +174,57 @@ export function errorSummary(form) {
         box.append(button);
     }
 }
+
+// Keep an ordinary named input for native form readers. Forma returns the rows as an array.
+export function repeatText(box, initial, signal) {
+  const hidden = box.querySelector('input');
+  const rows = box.querySelector('div');
+  const add = box.querySelector('button');
+  const inputs = () => Array.from(rows.querySelectorAll('input'));
+  const getValue = () => inputs().map(input => input.value.trim()).filter(Boolean);
+  function sync(notify = true) {
+    hidden.value = getValue().join('\n');
+    add.disabled = hidden.disabled || rows.childElementCount >= 20;
+    inputs().forEach((input, i) => input.setAttribute('aria-label', box.getAttribute('aria-label') + ' ' + (i + 1)));
+    if (notify) hidden.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+  function append(value) {
+    const row = document.createElement('div');
+    row.className = 'dm-repeat-row';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = hidden.className;
+    input.disabled = hidden.disabled;
+    input.maxLength = 500;
+    input.value = value;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn btn-secondary';
+    remove.disabled = hidden.disabled;
+    remove.textContent = 'Remove';
+    remove.dataset.removeRow = '';
+    row.append(input, remove);
+    rows.append(row);
+    return input;
+  }
+  function setValue(value) {
+    rows.replaceChildren();
+    const list = Array.isArray(value) ? value : String(value ?? '').split('\n');
+    (list.length ? list : ['']).slice(0,20).forEach(append);
+    sync(false);
+  }
+  setValue(initial);
+  rows.addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-row]');
+    if (!remove) return;
+    remove.parentElement.remove();
+    sync();
+    add.focus();
+  }, {signal});
+  rows.addEventListener('input', () => sync(), {signal});
+  add.addEventListener('click', () => {
+    append('').focus();
+    sync();
+  }, {signal});
+  return {getValue, setValue};
+}

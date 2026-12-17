@@ -11861,3 +11861,13 @@ a.avatar-more-person:hover .avatar-more-name {
     .dm-form-left { display: block; }
     .dm-form-menu .dm-nc-card { --dm-nc-cols: 1 !important; }
 }
+
+.dm-repeater .dm-repeat-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+.dm-repeater .dm-repeat-row input { min-width: 0; flex: 1; }
+.domma-radio-group.dm-rating { grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); }
+.dm-rating .domma-radio-option { padding-inline: .35rem; justify-content: center; }

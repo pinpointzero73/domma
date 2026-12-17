@@ -3016,6 +3016,8 @@
           "hidden",
           "select",
           "multiselect",
+          "rating",
+          "repeater",
           "card-dropdown",
           "textarea",
           "checkbox-group",

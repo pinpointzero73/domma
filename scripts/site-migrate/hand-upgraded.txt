@@ -166,3 +166,4 @@ showcase/forms/builder
 showcase/forms/card-dropdowns
 showcase/forms/registration-wizard
 showcase/forms/domma-forms-reference
+showcase/forms/feedback
