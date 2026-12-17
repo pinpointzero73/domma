@@ -115,7 +115,7 @@ export function mount(root) {
                   layout: 'grid',
                   columns: 2,
                   onSubmit: (data, formInstance) => {
-                    logToOutput('#validation-output', 'Validation form submitted: ' + JSON.stringify(data, null, 2));
+                    logToOutput('#validation-output', 'All checks passed. No data was sent.');
                   },
                   onValidationError: (errors, formInstance) => {
                     logToOutput('#validation-output', 'Validation errors: ' + JSON.stringify(errors, null, 2));

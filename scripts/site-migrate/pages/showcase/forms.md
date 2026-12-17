@@ -1,12 +1,73 @@
 ---
 title: Form Generation
-description: "Blueprint-driven forms with validation, modals, wizards, and complete CRUD operations."
+description: "Build forms with Card Dropdowns, conditional fields, validation, modals and multi-step wizards."
 layout: with-sidebar
 status: published
 sortOrder: 50
 ---
 
-[hero title="Form Generation" tagline="Blueprint-driven forms with validation, modals, wizards, and complete CRUD operations." align="center"][/hero]
+[hero title="Form Generation" tagline="Build forms with Card Dropdowns, conditional fields, validation, modals and multi-step wizards." align="center"][/hero]
+
+## Form builder
+
+Choose a field style, layout and validation mode. The example uses local sample data. Open **Generated JavaScript** to copy a complete blueprint for your page.
+
+[showcase-demo id="showcase/forms/builder" title="Build a profile form" /]
+
+## Navbar Card Dropdowns
+
+Choose **Hybrid** to reveal a required office city. Switch to **Remote** and the city drops out of the submitted values. The second dropdown stays open as you tick several contract types. Click the bar again or press Escape to close it.
+
+[showcase-demo id="showcase/forms/card-dropdowns" title="Job alert preferences" /]
+
+```javascript
+const preferences = Domma.forms.create({
+    role: {
+        type: 'card-dropdown', label: 'Role', required: true,
+        options: [
+            {value: 0, label: 'Developer', icon: 'code', description: 'Build products'},
+            {value: 1, label: 'Designer', icon: 'edit', description: 'Design interfaces'}
+        ],
+        formConfig: {placeholder: 'Choose a role', tiles: 'rainbow'}
+    },
+    locations: {
+        type: 'multiselect', label: 'Locations', required: true,
+        options: ['Leeds', 'Manchester', 'London'],
+        formConfig: {dropdown: 'cards'}
+    },
+    portfolio: {
+        type: 'url', label: 'Portfolio', required: true,
+        formConfig: {visibleWhen: values => values.role === 1}
+    }
+}, {}, {
+    errorSummary: true,
+    onSubmit: values => console.log(values)
+});
+preferences.renderTo('#preferences');
+```
+
+- Use `type: 'card-dropdown'` for a single value or add `multiple: true` for an array. Existing `select` and `multiselect` fields can opt in with `formConfig.dropdown: 'cards'`. Other selects keep their native appearance.
+- Options can be strings or objects with a unique value, label, icon, description and disabled flag. Reserve the empty string for no selection. Configure `columns` on the field and `tiles` in `formConfig` (neutral, rainbow or none).
+- Arrow keys move between items. Home and End jump to the first and last available choices. Enter selects. The backing select supports native FormData, including repeated keys for multiple values. Domma keeps typed option values, including numeric zero.
+- `form.setData({role: 0, locations: ['Leeds']})` updates the model and controls. `form.reset()` restores the original values and clears errors. Call `form.destroy()` when removing a mounted form.
+- `form.getData()` reads the model. `form.getSubmitData()` reads the current controls including unfinished edits. `visibleWhen` is a synchronous predicate over current values. Hidden answers are retained for re-entry and excluded from validation and submission.
+
+## Field helpers and validation
+
+Set `labelPosition` to `'floating'`, `'left'` or `'top'`. Floating labels apply to text-like fields without prefix, suffix or hint. Beside labels stack on small screens. The [input addons guide](/showcase/forms/input-addons) covers clear buttons, password reveal, counters and number steppers.
+
+```javascript
+const fields = {
+    phone: {type: 'tel', formConfig: {mask: '##### ### ###', clear: true}},
+    password: {type: 'password', minLength: 12, formConfig: {strength: true, reveal: true}},
+    repeat: {type: 'password', required: true,
+        validate: (value, values) => value === values.password || 'Passwords must match'}
+};
+```
+
+Masks use `#` for each digit and punctuation or spaces for separators. Form values include the formatting. A partially filled mask fails validation. The password indicator gives feedback on length and character variety. Set validation rules separately.
+
+Choose `validationMode: 'blur'`, `'change'` or `'submit'`. Use `errorSummary: true` to show a list of problems with buttons that focus the affected controls. The form validates again on submit.
 
 ## Basic Form Generation
 
@@ -48,7 +109,7 @@ const userBlueprint = {
 };
 
 // Create form
-const form = Domma.forms.create(userBlueprint, initialData, {
+const form = Domma.forms.create(userBlueprint, {}, {
     onSubmit: (data, formInstance) => {
         console.log('Form submitted:', data);
     }
@@ -160,43 +221,23 @@ modal.open();
 
 ## Multi-Step Wizard
 
-Create multi-step workflows with progress tracking and step validation.
+Pass a container and a schema with keyed fields for each step. Next and Finish validate the current step. Previous keeps unfinished answers. Use the sample wizard below to test a password match without sending any data.
 
 ```javascript
 // Multi-step wizard
-const wizard = Domma.forms.wizard([
-    {
-        title: 'Account Details',
-        description: 'Basic account information',
-        blueprint: {
-            username: { type: 'string', required: true },
-            email: { type: 'email', required: true }
-        }
-    },
-    {
-        title: 'Profile Information',
-        description: 'Tell us about yourself',
-        blueprint: {
-            name: { type: 'string', required: true },
-            bio: { type: 'textarea' }
-        }
-    },
-    {
-        title: 'Preferences',
-        description: 'Customize your experience',
-        blueprint: {
-            theme: { type: 'select', options: ['light', 'dark'] },
-            notifications: { type: 'boolean' }
-        }
-    }
-], {}, {
-    title: 'Account Setup Wizard',
-    onComplete: async (allData, formInstance) => {
-        console.log('Wizard completed:', allData);
-    }
+const steps = [
+    {title: 'Plan', fields: {
+        plan: {type: 'card-dropdown', options: ['starter', 'team'], required: true}
+    }},
+    {title: 'Contact', fields: {
+        email: {type: 'email', required: true}
+    }}
+];
+const wizard = Domma.forms.wizard('#wizard-container', {
+    schema: {steps},
+    errorSummary: true,
+    onSubmit: data => console.log(data)
 });
-
-wizard.open();
 ```
 
 [showcase-demo id="showcase/forms/registration-wizard" title="Registration Wizard" /]
@@ -208,7 +249,7 @@ Zero-configuration CRUD interfaces with automatic table generation and form moda
 ```javascript
 // Complete CRUD setup
 const userCrud = Domma.forms.crud({
-    blueprint: userBlueprint,
+    schema: userBlueprint,
     endpoint: '/api/users',
     tableSelector: '#users-table',
     title: 'Manage Users',
@@ -335,11 +376,19 @@ modal.open();
 [showcase-demo id="showcase/forms/wizard" title="Wizard" /]
 
 ```javascript
-const wizard = Domma.forms.wizard(steps, data, {
-  title: 'Setup Wizard',
-  onComplete: async (data) => await api.setup(data)
+const steps = [
+    {title: 'Plan', fields: {
+        plan: {type: 'card-dropdown', options: ['starter', 'team'], required: true}
+    }},
+    {title: 'Contact', fields: {
+        email: {type: 'email', required: true}
+    }}
+];
+const wizard = Domma.forms.wizard('#wizard-container', {
+    schema: {steps},
+    errorSummary: true,
+    onSubmit: data => console.log(data)
 });
-wizard.open();
 ```
 
 ### [icon name="database" /] CRUD Interface
@@ -348,7 +397,7 @@ wizard.open();
 
 ```javascript
 const crud = Domma.forms.crud({
-  blueprint: userBlueprint,
+  schema: userBlueprint,
   endpoint: '/api/users',
   tableSelector: '#users-table'
 });
