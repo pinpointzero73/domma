@@ -1,6 +1,6 @@
 {
-  "version": "1.6.0",
-  "generated": "2026-12-17T04:01:14.697Z",
+  "version": "1.7.0",
+  "generated": "2026-12-17T04:28:57.285Z",
   "spa": [
     {
       "source": "kickstart-files/spa/.claude/memory/MEMORY.md",
@@ -1167,6 +1167,22 @@
     {
       "source": "kickstart-files/types/generated/src/storage.d.ts",
       "path": "frontend/types/generated/src/storage.d.ts",
+      "category": "ai",
+      "required": false,
+      "group": "ai",
+      "mode": "mpa"
+    },
+    {
+      "source": "kickstart-files/types/generated/src/table-controls.d.ts",
+      "path": "frontend/types/generated/src/table-controls.d.ts",
+      "category": "ai",
+      "required": false,
+      "group": "ai",
+      "mode": "mpa"
+    },
+    {
+      "source": "kickstart-files/types/generated/src/table-xlsx.d.ts",
+      "path": "frontend/types/generated/src/table-xlsx.d.ts",
       "category": "ai",
       "required": false,
       "group": "ai",
