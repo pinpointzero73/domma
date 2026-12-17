@@ -8,6 +8,12 @@ sortOrder: 50
 
 [hero title="Context Menu" tagline="Right-click menus that bind to a container, delegate to its children, and nest without overriding each other" align="center"][/hero]
 
+## Context menu builder
+
+Try opening the menu by click, right-click or Shift+F10. Explore Export and Image with Right or Enter. Left and Escape take you back to the exact parent item. When a submenu covers its parent on a narrow screen, use the back button at the top. Home, End and typeahead scroll the focused action into view.
+
+[showcase-demo id="showcase/elements/context-menu/builder" title="Context menu builder" /]
+
 ## Overview
 
 A context menu binds to a container once and covers everything inside it. You do not attach a handler per row: the menu resolves which descendant was right-clicked and hands it to your items, so content rendered later is covered automatically.

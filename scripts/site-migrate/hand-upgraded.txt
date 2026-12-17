@@ -176,3 +176,7 @@ pages/showcase/elements/modal.md
 pages/showcase/elements/slideover.md
 showcase/elements/modal/builder
 showcase/elements/slideover/builder
+pages/showcase/elements/dropdown.md
+pages/showcase/elements/context-menu.md
+showcase/elements/dropdown/builder
+showcase/elements/context-menu/builder

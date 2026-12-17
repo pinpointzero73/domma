@@ -524,6 +524,7 @@ class ContextMenu extends Component {
 
         this._menu = null;
         this._submenus = [];
+        this._owners = new WeakMap();
         this._isOpen = false;
         this._enabledFlag = true;
         this._focusIndex = -1;
@@ -828,6 +829,7 @@ class ContextMenu extends Component {
         if (menu) {
             if (opts.animation) {
                 menu.classList.remove('is-open');
+                if (!opts.render) menu.inert = true;
                 setTimeout(() => menu.remove(), opts.animationDuration);
             } else {
                 menu.remove();
@@ -938,6 +940,7 @@ class ContextMenu extends Component {
         menu.setAttribute('tabindex', '-1');
         if (!isSub) menu.setAttribute('aria-label', opts.ariaLabel);
         menu.style.minWidth = opts.minWidth;
+        if (opts.flip && opts.minWidth) menu.style.minWidth = 'min(' + opts.minWidth + ', 100vw - 16px)';
         menu.style.maxWidth = opts.maxWidth;
         menu.style.maxHeight = opts.maxHeight;
         this._applyTheme(menu);
@@ -1103,6 +1106,7 @@ class ContextMenu extends Component {
         // From depth, not depth + 1: the slot about to be written may already
         // hold a sibling's submenu, and overwriting it orphaned that panel in
         // the document where not even close() could reach it.
+        clearTimeout(this._submenuTimer);
         this._closeSubmenus(depth);
 
         const items = this._filterItems(
@@ -1117,10 +1121,28 @@ class ContextMenu extends Component {
 
         const rect = itemEl.getBoundingClientRect();
         this._positionAt(sub, rect.right, rect.top, rect);
+        // A clamped flyout can cover its owner on a phone. Keep a touch
+        // route back even when the parent is completely hidden.
+        const left = parseFloat(sub.style.left);
+        if (left < rect.right && left + sub.offsetWidth > rect.left) {
+            const back = document.createElement('button');
+            back.type = 'button';
+            back.className = 'dm-context-menu-back';
+            back.setAttribute('role', 'menuitem');
+            back.tabIndex = -1;
+            back.textContent = '‹ ' + (item.label || 'Back');
+            back.setAttribute('aria-label', 'Back from ' + (item.label || 'submenu'));
+            back.addEventListener('click', event => {
+                event.stopPropagation();
+                this._returnToParent(depth);
+            });
+            sub.prepend(back);
+            this._positionAt(sub, rect.right, rect.top, rect);
+        }
 
         itemEl.setAttribute('aria-expanded', 'true');
         itemEl.classList.add('is-open');
-        sub.dataset.owner = itemEl.dataset.index;
+        this._owners.set(sub, itemEl);
 
         // Matches the root menu: with animation off the panel must be visible
         // in the same tick, or a caller that opens and reads straight back
@@ -1136,9 +1158,7 @@ class ContextMenu extends Component {
         for (let i = this._submenus.length - 1; i >= fromDepth; i--) {
             const sub = this._submenus[i];
             if (!sub) continue;
-            const owner = this._menu && sub.dataset.owner !== undefined
-                ? this._menu.querySelector(`[data-index="${sub.dataset.owner}"]`)
-                : null;
+            const owner = this._owners.get(sub);
             if (owner) {
                 owner.setAttribute('aria-expanded', 'false');
                 owner.classList.remove('is-open');
@@ -1184,7 +1204,9 @@ class ContextMenu extends Component {
             if (left + width > viewW - margin) {
                 // A submenu flips across its parent item, a root menu across the cursor.
                 const flipped = anchorRect ? anchorRect.left - width : x - width - offsetX;
-                if (flipped >= margin) left = flipped;
+                if (flipped >= margin || (anchorRect && anchorRect.left > viewW - anchorRect.right)) {
+                    left = flipped;
+                }
             }
             if (top + height > viewH - margin) {
                 const flipped = anchorRect ? y - height + anchorRect.height : y - height - offsetY;
@@ -1286,22 +1308,46 @@ class ContextMenu extends Component {
         const items = this._focusableItems();
         if (!items.length) return;
         const current = items.indexOf(document.activeElement);
-        let next = current + delta;
+        let next = current < 0 && delta < 0 ? items.length - 1 : current + delta;
         if (next < 0) next = items.length - 1;
         if (next >= items.length) next = 0;
-        items[next].focus({preventScroll: true});
+        this._focusItem(items[next]);
+    }
+
+    _focusItem(item) {
+        if (!item) return;
+        item.focus({preventScroll: true});
+        item.scrollIntoView?.({block:'nearest'});
+    }
+
+    _returnToParent(depth = this._submenus.length - 1) {
+        clearTimeout(this._submenuTimer);
+        const owner = this._owners.get(this._submenus[depth]);
+        this._closeSubmenus(depth);
+        this._focusItem(owner);
+    }
+
+    _activateFocused(el) {
+        el.click();
+        if (this._owners.get(this._submenus.at(-1)) === el) this._moveFocus(1);
     }
 
     _onKeyDown(e) {
-        if (!this._isOpen) return;
+        if (!this._isOpen || e.defaultPrevented || e.isComposing) return;
         const opts = this.options;
+        if (opts.render && e.key !== 'Escape') return;
+        clearTimeout(this._submenuTimer);
 
         switch (e.key) {
+            case 'Tab':
+                this.close();
+                return;
+
             case 'Escape':
                 if (!opts.closeOnEscape) return;
                 e.preventDefault();
                 e.stopPropagation();
-                if (this._submenus.length) this._closeSubmenus(this._submenus.length - 1);
+                if (this._submenus.length) this._returnToParent();
                 else this.close();
                 return;
 
@@ -1318,14 +1364,14 @@ class ContextMenu extends Component {
             case 'Home': {
                 e.preventDefault();
                 const first = this._focusableItems()[0];
-                if (first) first.focus({preventScroll: true});
+                this._focusItem(first);
                 return;
             }
 
             case 'End': {
                 e.preventDefault();
                 const all = this._focusableItems();
-                if (all.length) all[all.length - 1].focus({preventScroll: true});
+                this._focusItem(all.at(-1));
                 return;
             }
 
@@ -1333,8 +1379,7 @@ class ContextMenu extends Component {
                 const el = document.activeElement;
                 if (el && el.classList.contains('has-submenu')) {
                     e.preventDefault();
-                    el.click();
-                    requestAnimationFrame(() => this._moveFocus(1));
+                    this._activateFocused(el);
                 }
                 return;
             }
@@ -1342,9 +1387,7 @@ class ContextMenu extends Component {
             case 'ArrowLeft':
                 if (this._submenus.length) {
                     e.preventDefault();
-                    this._closeSubmenus(this._submenus.length - 1);
-                    const items = this._focusableItems();
-                    if (items.length) items[0].focus({preventScroll: true});
+                    this._returnToParent();
                 }
                 return;
 
@@ -1353,7 +1396,7 @@ class ContextMenu extends Component {
                 const el = document.activeElement;
                 if (el && el.classList.contains('dm-context-menu-item')) {
                     e.preventDefault();
-                    el.click();
+                    this._activateFocused(el);
                 }
                 return;
             }
@@ -1379,7 +1422,7 @@ class ContextMenu extends Component {
             const label = el.querySelector('.dm-context-menu-label');
             return label && label.textContent.toLowerCase().startsWith(this._typeaheadBuffer);
         });
-        if (match) match.focus({preventScroll: true});
+        this._focusItem(match);
     }
 
     // ---- teardown -------------------------------------------------------

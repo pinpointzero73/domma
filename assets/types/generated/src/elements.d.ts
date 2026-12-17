@@ -374,6 +374,10 @@ export type ListGroupInstance = ListGroup & {
  */
 export type DropdownItem = {
     /**
+     * - Child items opened in the same panel
+     */
+    submenu?: (string | DropdownItem)[] | undefined;
+    /**
      * - Display text
      */
     label?: string | undefined;
@@ -412,6 +416,14 @@ export type DropdownItem = {
 export type DropdownSelectEvent = {
     item: DropdownItem | string;
     index: number;
+    /**
+     * - Index path for a nested choice
+     */
+    path?: number[] | undefined;
+    /**
+     * - Current selection in multiple mode
+     */
+    values?: string[] | undefined;
     value: any;
 };
 export type DropdownOptions = {
@@ -447,6 +459,22 @@ export type DropdownOptions = {
      * - ms of grace before a hover menu closes once the pointer has left trigger, menu and the gap between
      */
     hoverCloseDelay?: number | undefined;
+    /**
+     * - Filter by label, including nested choices
+     */
+    searchable?: boolean | undefined;
+    /**
+     * - Search field label
+     */
+    searchPlaceholder?: string | undefined;
+    /**
+     * - Toggle checked items and keep the menu open by default
+     */
+    multiple?: boolean | undefined;
+    /**
+     * - Initial values for multiple mode
+     */
+    selected?: string[] | undefined;
     /**
      * - Close after an item is chosen
      */
@@ -2710,6 +2738,7 @@ declare class ListGroup extends Component {
 /**
  * A menu item. A plain string is an item whose label and value are the string.
  * @typedef {object} DropdownItem
+ * @property {(DropdownItem|string)[]} [submenu] - Child items opened in the same panel
  * @property {string} [label] - Display text
  * @property {string} [text] - Alternative to label
  * @property {string} [name] - Alternative to label
@@ -2724,6 +2753,8 @@ declare class ListGroup extends Component {
  * @typedef {object} DropdownSelectEvent
  * @property {DropdownItem|string} item
  * @property {number} index
+ * @property {number[]} [path] - Index path for a nested choice
+ * @property {string[]} [values] - Current selection in multiple mode
  * @property {any} value
  */
 /**
@@ -2736,6 +2767,10 @@ declare class ListGroup extends Component {
  * @property {number} [animationDuration=150] - Animation duration in ms
  * @property {number} [hoverOpenDelay=0] - ms before a hover opens the menu
  * @property {number} [hoverCloseDelay=300] - ms of grace before a hover menu closes once the pointer has left trigger, menu and the gap between
+ * @property {boolean} [searchable=false] - Filter by label, including nested choices
+ * @property {string} [searchPlaceholder] - Search field label
+ * @property {boolean} [multiple=false] - Toggle checked items and keep the menu open by default
+ * @property {string[]} [selected] - Initial values for multiple mode
  * @property {boolean} [closeOnSelect=true] - Close after an item is chosen
  * @property {boolean} [closeOnClickOutside=true] - Close on a click outside
  * @property {boolean} [closeOnEscape=true] - Close on Esc and restore focus to the trigger
@@ -2766,6 +2801,9 @@ declare class Dropdown extends Component {
         animationDuration: number;
         hoverOpenDelay: number;
         hoverCloseDelay: number;
+        searchable: boolean;
+        searchPlaceholder: string;
+        multiple: boolean;
         closeOnSelect: boolean;
         closeOnClickOutside: boolean;
         closeOnEscape: boolean;
@@ -2787,15 +2825,18 @@ declare class Dropdown extends Component {
      * @param {DropdownOptions} [options]
      */
     constructor(selector: string | HTMLElement, options?: DropdownOptions);
-    _menu: HTMLDivElement | null;
+    _menu: any;
     _isOpen: boolean;
     _items: any[];
     _selectedValue: any;
+    _values: Set<string>;
+    _trail: any[];
     _modelUnsubscribe: any;
     _hoverOpenTimer: number | null;
     _hoverCloseTimer: any;
     _removeTimer: any;
     _init(): void;
+    _originalAria: (string | null)[][] | undefined;
     _outsideClickHandler: ((e: any) => void) | null | undefined;
     _keydownHandler: ((e: any) => void) | null | undefined;
     _bindToModel(model: any, key: any): void;
@@ -2809,6 +2850,9 @@ declare class Dropdown extends Component {
      * @returns {this}
      */
     close(): this;
+    _typed: any;
+    _search: any;
+    _list: any;
     /**
      * @returns {this}
      */
@@ -2843,7 +2887,15 @@ declare class Dropdown extends Component {
     _unbindOpenListeners(): void;
     _createMenu(): void;
     _renderMenu(): void;
-    _selectItem(item: any, index: any, value: any): void;
+    _filter(): void;
+    _renderRows(): void;
+    _entries: WeakMap<object, any> | undefined;
+    _rows(): any[];
+    _focusFirst(): void;
+    _back(): void;
+    _navigate(e: any): void;
+    _typingTimer: number | undefined;
+    _selectItem(item: any, index: any, value: any, path: any): void;
     /**
      * Place the menu against its trigger and keep it on screen. `position` is a
      * preference, not a promise: a menu that would run off the bottom or the
@@ -2868,10 +2920,13 @@ declare class Dropdown extends Component {
      */
     removeItem(index: number): this;
     /**
-     * The value of the last chosen item, or null.
+     * The last value or null, or a fresh array of values in multiple mode.
      * @returns {any}
      */
     getSelected(): any;
+    _syncChecks(): void;
+    /** Clear the selection without firing a select event. */
+    clearSelection(): this;
     /**
      * @returns {boolean}
      */

@@ -6382,7 +6382,6 @@ domma-tooltip {
 .domma-dropdown-menu {
     position: absolute;
     z-index: 1000;
-    min-width: 10rem;
     padding: 0.5rem 0;
     /* No margin: the menu is placed by JS from `offset`, and a margin here would
        silently add to it, so the box would not sit where it was measured to. */
@@ -6398,6 +6397,7 @@ domma-tooltip {
 }
 
 .domma-dropdown-menu.show {
+    transition-property: opacity, transform;
     opacity: 1;
     visibility: visible;
     transform: translateY(0);
@@ -11892,3 +11892,35 @@ a.avatar-more-person:hover .avatar-more-name {
 :where(.dm-slideover) > .dm-slideover-header { flex-shrink: 0; display: flex; align-items: center; gap: .75rem; padding: .8rem 1rem; border-bottom: 1px solid var(--dm-border); }
 :where(.dm-slideover-header) > .dm-slideover-close { margin-inline-start: auto; }
 :where(.dm-slideover-header) > .dm-slideover-title { margin: 0; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }
+
+.domma-dropdown-menu {
+    box-sizing: border-box;
+    min-width: min(10rem, 100vw - 16px);
+    max-width: calc(100vw - 16px);
+    width: max-content;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.domma-dropdown-item, .domma-dropdown-header { box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
+.domma-dropdown-item[aria-haspopup]::after { content: '›'; float: right; padding-inline-start: 1.5rem; }
+.domma-dropdown-item[role=menuitemcheckbox]::before { content: ''; display: inline-block; width: 1.4em; }
+.domma-dropdown-item[aria-checked=true]::before { content: '✓'; font-weight: bold; }
+.domma-dropdown-item[aria-checked=true] { background: var(--dm-background-alt); }
+.domma-dropdown-back, .dm-context-menu-back {
+    width: 100%; padding: .5rem 1rem; text-align: start; font: inherit; font-weight: 600;
+    color: var(--dm-text); background: transparent; border: 0; border-bottom: 1px solid var(--dm-border);
+    cursor: pointer; overflow-wrap: anywhere;
+}
+.domma-dropdown-menu .domma-dropdown-search {
+    position: sticky; top: 0; z-index: 1; background: var(--dm-surface); color: var(--dm-text);
+    box-sizing: border-box; margin: .25rem .75rem; width: calc(100% - 1.5rem); min-width: 0;
+}
+.domma-dropdown-item:focus-visible, .domma-dropdown-back:focus-visible {
+    outline: 2px solid var(--dm-primary); outline-offset: -3px;
+}
+.domma-dropdown-menu:has(.domma-dropdown-search) { scroll-padding-top: 3.5rem; }
+@media (prefers-reduced-motion: reduce) {
+    .domma-dropdown-menu, .dm-context-menu { transition: none; }
+}
