@@ -5818,11 +5818,68 @@
     },
     "TabsOptions": {
       "active": {
-        "kind": "number",
-        "doc": "Initially active tab index"
+        "kind": "string",
+        "kinds": [
+          "string",
+          "number"
+        ],
+        "doc": "Initially active index, data-tab or href"
+      },
+      "activeIndex": {
+        "kind": "string",
+        "kinds": [
+          "string",
+          "number"
+        ],
+        "doc": "Alias used when active is omitted"
+      },
+      "orientation": {
+        "kind": "enum",
+        "values": [
+          "vertical",
+          "horizontal"
+        ],
+        "doc": "Defaults to the markup's orientation"
+      },
+      "activation": {
+        "kind": "enum",
+        "values": [
+          "auto",
+          "manual"
+        ],
+        "doc": "Select on focus movement or wait for Enter or Space"
+      },
+      "overflow": {
+        "kind": "enum",
+        "values": [
+          "scroll",
+          "wrap"
+        ],
+        "doc": "Layout for wide tab lists. Omit to keep existing CSS"
+      },
+      "storageKey": {
+        "kind": "string",
+        "doc": "Remember the active tab in local storage"
+      },
+      "onBeforeChange": {
+        "kind": "function",
+        "nullable": true,
+        "doc": "Return false to cancel"
+      },
+      "load": {
+        "kind": "function",
+        "doc": "Load each panel on first activation"
+      },
+      "onLoadError": {
+        "kind": "function",
+        "doc": "Called after a load fails"
       },
       "animation": {
-        "kind": "enum",
+        "kind": "boolean",
+        "kinds": [
+          "boolean",
+          "enum"
+        ],
         "values": [
           "none",
           "fade"

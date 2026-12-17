@@ -9,7 +9,7 @@ export function mount(root) {
                 options: {
                     activeIndex: 0,
                     animation: true,
-                    onChange: (index) => {
+                    onChange: ({index}) => {
                         console.log('Config demo tab changed to:', index);
                     }
                 }

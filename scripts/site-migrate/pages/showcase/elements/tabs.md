@@ -8,6 +8,32 @@ sortOrder: 50
 
 [hero title="Tabs" tagline="Organize related content into separate panels with smooth transitions and keyboard navigation" align="center"][/hero]
 
+## Tabs builder
+
+Try the same workspace with a scrolling strip, wrapping labels or a vertical list. Choose manual activation to explore tabs before loading them. Enable saved selection and rebuild to check that your choice survives. The builder includes copyable JavaScript.
+
+[showcase-demo id="showcase/elements/tabs/builder" title="Tabs builder" /]
+
+### Load a panel on demand
+
+```js
+const tabs = E.tabs('#workspace', {
+    overflow: 'scroll',
+    activation: 'manual',
+    storageKey: 'workspace:section',
+    load: async ({tab, signal}) => {
+        if (tab.dataset.tab !== 'activity') return;
+        const response = await fetch('/activity.txt', {signal});
+        if (!response.ok) throw Error('Activity unavailable');
+        return response.text();
+    }
+});
+```
+
+The loader runs on the first visit to each panel, including the initial selection. Return a string for plain text, a DOM node for structured content or nothing to keep the current content. A failed request shows a Retry button. Successful results stay in their panels. Use `tabs.reload('activity')` to fetch fresh content. Reloading cancels the previous request for that panel and `destroy()` cancels all pending requests.
+
+Left and Right move along a horizontal list, reversing in right-to-left layouts. Use Up and Down in a vertical list. Home and End skip disabled tabs. In manual mode, Enter or Space selects the focused tab. The default mode selects as you move.
+
 ## Overview
 
 Tabs organise related content into separate panels that users can switch between by clicking tab headers. They're perfect for displaying large amounts of information in a compact, organised way without overwhelming users.
@@ -160,7 +186,7 @@ Track which tab users view:
 const productTabs = Domma.elements.tabs('#product-tabs', {
     activeIndex: 0,
     animation: true,
-    onChange: (index, panel) => {
+    onChange: ({index, panel}) => {
         const tabs = ['Overview', 'Features', 'Reviews'];
         console.log(`User viewing: ${tabs[index]}`);
     }
@@ -251,9 +277,8 @@ Load panel content dynamically on tab change:
 | Issue | Solution |
 | --- | --- |
 | Wrong panel shows for tab | Ensure tab items and panels are in the same order. First tab item corresponds to first panel, etc. |
-| Content overflows tabs | Set max-width on tab list or make tabs scrollable horizontally on mobile: `.tab-list {
-                        overflow-x: auto; }` |
-| Active tab not visible | When programmatically switching tabs, scroll the tab list to show active tab if it's off-screen. |
+| Long labels overflow | Use `overflow: 'scroll'` or `overflow: 'wrap'` on a tab set with a `.tab-list`. |
+| Active tab moves off screen | Scroll mode reveals the tab on activation and when the strip resizes. |
 | Animation jank | Ensure panels have consistent heights or set explicit height on `.tab-content` to prevent layout shift. |
 | Nested tabs conflict | Give each tab set a unique ID and initialise separately. Nested tabs work but can confuse users. |
 [/table]
@@ -276,9 +301,17 @@ Load panel content dynamically on tab change:
 [table striped="true"]
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `activeIndex` | Number | `0` | Index of initially active tab (0-based) |
-| `animation` | Boolean | `true` | Enable smooth fade transitions between panels |
-| `onChange` | Function | `null` | Callback fired when active tab changes: `(index, panel) => {}` |
+| `active` | Number or string | `0` | Starting index, data-tab or href |
+| `activeIndex` | Number or string | unset | Alias when active is omitted |
+| `activation` | String | auto | Set to manual to separate focus and selection |
+| `orientation` | String | from markup | Horizontal or vertical. The tabs-vertical class also enables vertical navigation |
+| `overflow` | String | unset | Choose scroll or wrap. Omit to keep existing list styles |
+| `storageKey` | String | unset | Restore a valid saved choice before the initial setting. Give each set a unique key and each tab a stable data-tab |
+| `animation` | String or boolean | fade | Use none or false to disable. Reduced motion is respected |
+| `load` | Function | unset | Receives index, tab, panel and signal as one object |
+| `onLoadError` | Function | unset | Receives the error and tab index |
+| `onBeforeChange` | Function | unset | Return false synchronously to prevent selection |
+| `onChange` | Function | unset | Receives one object containing index, oldIndex, tab and panel |
 [/table]
 
 ### Methods
@@ -286,7 +319,9 @@ Load panel content dynamically on tab change:
 [table striped="true"]
 | Method | Parameters | Returns | Description |
 | --- | --- | --- | --- |
-| `show(index)` | `index: Number` | this | Activates the tab at specified index (0-based) |
+| `activate(index)` | Index, data-tab or href | this | Select an available tab. Unknown and disabled targets leave the selection unchanged |
+| `show(index)` | Index, data-tab or href | this | Alias of activate |
+| `reload(index)` | Optional index, data-tab or href | this | Reload a panel, defaulting to the active one |
 | `getActive()` | None | Number | Returns the index of currently active tab |
 | `next()` | None | this | Activates the next tab (wraps to first if at end) |
 | `prev()` | None | this | Activates the previous tab (wraps to last if at start) |
@@ -298,7 +333,7 @@ Load panel content dynamically on tab change:
 [table striped="true"]
 | Event | Parameters | Description |
 | --- | --- | --- |
-| `onChange` | `index: Number, panel: Element` | Fired when user or program switches to a different tab |
+| `onChange` | `{index, oldIndex, tab, panel}` | Fired when user or program switches to a different tab |
 [/table]
 
 ### CSS Classes
@@ -344,7 +379,7 @@ $.setup({
         options: {
             activeIndex: 0,
             animation: true,
-            onChange: (index) => {
+            onChange: ({index}) => {
                 const views = ['Today', 'Week', 'Month', 'Year'];
                 console.log(`Viewing ${views[index]} analytics`);
                 // Could fetch data for selected period
