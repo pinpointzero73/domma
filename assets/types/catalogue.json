@@ -2206,6 +2206,18 @@
       }
     },
     "DropdownItem": {
+      "submenu": {
+        "kind": "array",
+        "of": {
+          "kind": "string",
+          "kinds": [
+            "string",
+            "object"
+          ],
+          "type": "DropdownItem"
+        },
+        "doc": "Child items opened in the same panel"
+      },
       "label": {
         "kind": "string",
         "doc": "Display text"
@@ -2285,6 +2297,25 @@
       "hoverCloseDelay": {
         "kind": "number",
         "doc": "ms of grace before a hover menu closes once the pointer has left trigger, menu and the gap between"
+      },
+      "searchable": {
+        "kind": "boolean",
+        "doc": "Filter by label, including nested choices"
+      },
+      "searchPlaceholder": {
+        "kind": "string",
+        "doc": "Search field label"
+      },
+      "multiple": {
+        "kind": "boolean",
+        "doc": "Toggle checked items and keep the menu open by default"
+      },
+      "selected": {
+        "kind": "array",
+        "of": {
+          "kind": "string"
+        },
+        "doc": "Initial values for multiple mode"
       },
       "closeOnSelect": {
         "kind": "boolean",

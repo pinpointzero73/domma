@@ -999,6 +999,7 @@ class ListGroup extends Component {
 /**
  * A menu item. A plain string is an item whose label and value are the string.
  * @typedef {object} DropdownItem
+ * @property {(DropdownItem|string)[]} [submenu] - Child items opened in the same panel
  * @property {string} [label] - Display text
  * @property {string} [text] - Alternative to label
  * @property {string} [name] - Alternative to label
@@ -1013,6 +1014,8 @@ class ListGroup extends Component {
  * @typedef {object} DropdownSelectEvent
  * @property {DropdownItem|string} item
  * @property {number} index
+ * @property {number[]} [path] - Index path for a nested choice
+ * @property {string[]} [values] - Current selection in multiple mode
  * @property {any} value
  */
 /**
@@ -1025,6 +1028,10 @@ class ListGroup extends Component {
  * @property {number} [animationDuration=150] - Animation duration in ms
  * @property {number} [hoverOpenDelay=0] - ms before a hover opens the menu
  * @property {number} [hoverCloseDelay=300] - ms of grace before a hover menu closes once the pointer has left trigger, menu and the gap between
+ * @property {boolean} [searchable=false] - Filter by label, including nested choices
+ * @property {string} [searchPlaceholder] - Search field label
+ * @property {boolean} [multiple=false] - Toggle checked items and keep the menu open by default
+ * @property {string[]} [selected] - Initial values for multiple mode
  * @property {boolean} [closeOnSelect=true] - Close after an item is chosen
  * @property {boolean} [closeOnClickOutside=true] - Close on a click outside
  * @property {boolean} [closeOnEscape=true] - Close on Esc and restore focus to the trigger
@@ -1057,6 +1064,9 @@ class Dropdown extends Component {
         animationDuration: 150,
         hoverOpenDelay: 0,          // grace period before a hover opens the menu
         hoverCloseDelay: 300,       // grace period before a hover closes it
+        searchable: false,
+        searchPlaceholder: 'Search menu',
+        multiple: false,
         closeOnSelect: true,
         closeOnClickOutside: true,
         closeOnEscape: true,
@@ -1088,6 +1098,9 @@ class Dropdown extends Component {
         this._isOpen = false;
         this._items = [...this.options.items];
         this._selectedValue = null;
+        this._values = new Set(this.options.multiple && Array.isArray(this.options.selected) ? this.options.selected.map(String) : []);
+        if (this.options.multiple && options.closeOnSelect === undefined) this.options.closeOnSelect = false;
+        this._trail = [];
         this._modelUnsubscribe = null;
         this._hoverOpenTimer = null;
         this._hoverCloseTimer = null;
@@ -1100,7 +1113,9 @@ class Dropdown extends Component {
 
         const opts = this.options;
 
+        this._originalAria = ['aria-haspopup', 'aria-expanded'].map(name => [name, this.element.getAttribute(name)]);
         this.element.setAttribute('aria-haspopup', 'true');
+        this._addEventListener(this.element, 'keydown', e => this._navigate(e));
         this.element.setAttribute('aria-expanded', 'false');
 
         // Click is bound for both trigger modes. Hover is a pointer-only
@@ -1109,12 +1124,13 @@ class Dropdown extends Component {
         // On a hover dropdown the click only ever opens: toggling would close
         // the menu the pointer is already sitting in, which reads as the menu
         // refusing the click rather than as a deliberate dismiss.
-        this._addEventListener(this.element, 'click', () => {
+        this._addEventListener(this.element, 'click', e => {
             if (opts.trigger === 'hover') {
                 this.open();
             } else {
                 this.toggle();
             }
+            if (e.detail === 0 && this._isOpen && !this._search) this._focusFirst();
         });
 
         if (opts.trigger === 'hover') {
@@ -1130,7 +1146,7 @@ class Dropdown extends Component {
             this._outsideClickHandler = (e) => {
                 if (!this._isOpen) return;
                 if (this.element.contains(e.target)) return;
-                if (this._menu && this._menu.contains(e.target)) return;
+                if (this._menu && (e.composedPath().includes(this._menu) || this._menu.contains(e.target))) return;
                 this.close();
             };
             document.addEventListener('click', this._outsideClickHandler);
@@ -1138,11 +1154,22 @@ class Dropdown extends Component {
 
         if (opts.closeOnEscape) {
             this._keydownHandler = (e) => {
-                if (e.key !== 'Escape' || !this._isOpen) return;
-                this.close();
-                if (typeof this.element.focus === 'function') this.element.focus();
+                if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat ||
+                    e.target.closest?.('.dm-context-menu') ||
+                    !this._isOpen || [...Dropdown._open].at(-1) !== this) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (this._search?.value) {
+                    this._search.value = '';
+                    this._filter();
+                    this._search.focus();
+                } else if (this._trail.length) this._back();
+                else {
+                    this.close();
+                    if (!this._isOpen) this.element.focus();
+                }
             };
-            document.addEventListener('keydown', this._keydownHandler);
+            document.addEventListener('keydown', this._keydownHandler, true);
         }
 
         // Bind to model if specified
@@ -1165,6 +1192,7 @@ class Dropdown extends Component {
             // positionally; onChange passes a single {field, newValue} object.
             const onFieldValue = (newVal) => {
                 if (!Array.isArray(newVal)) return;
+                this._trail = [];
                 this._items = [...newVal];
                 if (this._isOpen) {
                     this._renderMenu();
@@ -1214,10 +1242,12 @@ class Dropdown extends Component {
         }
 
         this._fire('open', this);
+        this._trail = [];
 
         if (this._menu) {
             // Reused node - refresh it, since setItems() may have run while closed.
             this._renderMenu();
+            this._menu.inert = false;
             this._menu.style.pointerEvents = '';
             this._menu.classList.add('show');
         } else {
@@ -1230,6 +1260,7 @@ class Dropdown extends Component {
 
         this._positionMenu();
         this._bindOpenListeners();
+        if (opts.trigger !== 'hover') this._search?.focus({preventScroll:true});
 
         return this;
     }
@@ -1254,6 +1285,8 @@ class Dropdown extends Component {
         this.element.setAttribute('aria-expanded', 'false');
         this._unbindOpenListeners();
 
+        clearTimeout(this._typingTimer);
+        this._typed = '';
         const menu = this._menu;
 
         if (menu) {
@@ -1262,11 +1295,12 @@ class Dropdown extends Component {
             // hoverable and clickable, so a menu that had already closed could
             // still swallow the pointer and then vanish underneath it.
             menu.style.pointerEvents = 'none';
+            menu.inert = true;
             // The timer owns *this* node, and open() cancels it, so _menu and
             // the visible menu can never disagree.
             this._removeTimer = setTimeout(() => {
                 this._removeTimer = null;
-                this._menu = null;
+                this._menu = this._search = this._list = null;
                 menu.remove();
             }, duration);
         }
@@ -1425,31 +1459,34 @@ class Dropdown extends Component {
 
         this._menu = document.createElement('div');
         this._menu.className = 'domma-dropdown-menu';
-        this._menu.setAttribute('role', 'menu');
-
+        if (!opts.animation) this._menu.style.transition = 'none';
         this._renderMenu();
-
         document.body.appendChild(this._menu);
-
-        // One delegated listener for the whole menu, bound once. Per-item
-        // listeners were re-registered on every render and never released, so a
-        // long-lived dropdown accumulated them for the life of the page.
-        this._addEventListener(this._menu, 'click', (e) => {
-            const el = e.target.closest('.domma-dropdown-item');
-            if (!el || !this._menu || !this._menu.contains(el)) return;
-            if (el.classList.contains('disabled')) return;
-            const index = Number(el.dataset.index);
-            this._selectItem(this._items[index], index, el.dataset.value);
+        // The menu is disposable. Keep its listeners on the node itself.
+        this._menu.addEventListener('keydown', e => this._navigate(e));
+        this._menu.addEventListener('click', e => {
+            if (!this._isOpen) return;
+            if (e.target.closest('.domma-dropdown-back')) return this._back();
+            const row = e.target.closest('.domma-dropdown-item');
+            if (!row || row.classList.contains('disabled')) return;
+            const entry = this._entries.get(row);
+            if (!entry) return;
+            const {item, index, path} = entry;
+            if (row.hasAttribute('aria-haspopup')) {
+                this._trail.push(entry);
+                this._renderMenu();
+                this._positionMenu();
+                this._focusFirst();
+                return;
+            }
+            this._selectItem(item, index, row.dataset.value, path);
         });
-
-        // Fast path for the common straight-line move; _pointerInSafeZone()
-        // covers everything else.
         if (opts.trigger === 'hover') {
-            this._addEventListener(this._menu, 'mouseenter', () => {
+            this._menu.addEventListener('mouseenter', () => {
                 clearTimeout(this._hoverCloseTimer);
                 this._hoverCloseTimer = null;
             });
-            this._addEventListener(this._menu, 'mouseleave', () => this._scheduleHoverClose());
+            this._menu.addEventListener('mouseleave', () => this._scheduleHoverClose());
         }
 
         // Trigger animation
@@ -1460,10 +1497,57 @@ class Dropdown extends Component {
     _renderMenu() {
         if (!this._menu) return;
 
-        const opts = this.options;
-        this._menu.innerHTML = '';
+        this._menu.replaceChildren();
+        const current = this._trail.at(-1);
+        this._search = null;
+        if (current) {
+            const back = document.createElement('button');
+            back.type = 'button';
+            back.className = 'domma-dropdown-back';
+            back.textContent = '‹ ' + current.label;
+            back.setAttribute('aria-label', 'Back from ' + current.label);
+            this._menu.append(back);
+        }
+        if (this.options.searchable) {
+            const input = this._search = document.createElement('input');
+            input.type = 'search';
+            input.className = 'form-input domma-dropdown-search';
+            input.placeholder = this.options.searchPlaceholder;
+            input.setAttribute('aria-label', input.placeholder);
+            input.addEventListener('input', () => this._filter());
+            this._menu.append(input);
+        }
+        this._list = this._menu;
+        if (this._search || current) {
+            this._list = document.createElement('div');
+            this._menu.append(this._list);
+            this._menu.removeAttribute('role');
+        }
+        this._list.setAttribute('role', 'menu');
+        this._renderRows();
+    }
 
-        this._items.forEach((item, index) => {
+    _filter() {
+        this._renderRows();
+        this._positionMenu();
+        this._menu.scrollTop = 0;
+    }
+
+    _renderRows() {
+        const opts = this.options;
+        const current = this._trail.at(-1);
+        const query = this._search?.value.trim().toLowerCase();
+        this._list.replaceChildren();
+        this._entries = new WeakMap();
+        const visit = (items, prefix, parents = []) => items.forEach((item, index) => {
+            const path = [...prefix, index];
+            const label = typeof item === 'string' ? item : String(item.label || item.text || item.name || '');
+            const branch = Array.isArray(item.submenu) && item.submenu.length > 0;
+            if (query) {
+                if (item.divider || item.header) return;
+                if (branch && !item.disabled) return visit(item.submenu, path, [...parents, label]);
+                if (![...parents, label].join(' ').toLowerCase().includes(query)) return;
+            }
             const menuItem = document.createElement('div');
             menuItem.className = 'domma-dropdown-item';
             menuItem.setAttribute('role', 'menuitem');
@@ -1476,13 +1560,13 @@ class Dropdown extends Component {
             } else if (item.divider) {
                 menuItem.className = 'domma-dropdown-divider';
                 menuItem.setAttribute('role', 'separator');
-                this._menu.appendChild(menuItem);
+                this._list.appendChild(menuItem);
                 return;
             } else if (item.header) {
                 menuItem.className = 'domma-dropdown-header';
                 menuItem.setAttribute('role', 'presentation');
                 menuItem.textContent = item.header;
-                this._menu.appendChild(menuItem);
+                this._list.appendChild(menuItem);
                 return;
             } else {
                 if (opts.itemTemplate) {
@@ -1490,7 +1574,7 @@ class Dropdown extends Component {
                 } else {
                     menuItem.textContent = item.label || item.text || item.name || '';
                 }
-                menuItem.dataset.value = item.value !== undefined ? item.value : index;
+                menuItem.dataset.value = item.value !== undefined ? item.value : path.join('.');
 
                 if (item.disabled) {
                     menuItem.classList.add('disabled');
@@ -1505,26 +1589,111 @@ class Dropdown extends Component {
                 }
             }
 
-            this._menu.appendChild(menuItem);
+            menuItem.tabIndex = -1;
+            this._entries.set(menuItem, {item, index, path, label});
+            if (parents.length) menuItem.prepend(parents.join(' › ') + ' › ');
+            if (branch) menuItem.setAttribute('aria-haspopup', 'menu');
+            else if (opts.multiple) {
+                menuItem.setAttribute('role', 'menuitemcheckbox');
+                menuItem.setAttribute('aria-checked', String(this._values.has(menuItem.dataset.value)));
+            }
+            this._list.appendChild(menuItem);
         });
+        visit(current ? current.item.submenu : this._items, current?.path || []);
+        if (this._search && !this._list.childElementCount) {
+            const empty = document.createElement('div');
+            empty.className = 'domma-dropdown-header';
+            empty.setAttribute('role', 'status');
+            empty.textContent = 'No matching items';
+            this._list.append(empty);
+        }
     }
 
-    _selectItem(item, index, value) {
+    _rows() {
+        return Array.from(this._list.querySelectorAll('.domma-dropdown-item:not(.disabled)'));
+    }
+
+    _focusFirst() {
+        (this._rows()[0] || this._search || this._menu.querySelector('.domma-dropdown-back'))?.focus();
+    }
+
+    _back() {
+        const parent = this._trail.pop();
+        this._renderMenu();
+        this._positionMenu();
+        this._rows().find(row => this._entries.get(row).item === parent.item)?.focus();
+    }
+
+    _navigate(e) {
+        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        const key = e.key;
+        const trigger = e.currentTarget === this.element;
+        if (trigger && !['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) return;
+        // Preserve native button/link clicks and custom controls in item templates.
+        if (trigger && (key === 'Enter' || key === ' ') && this.element.matches('button, a[href], input')) return;
+        if (!trigger && e.target !== this._search && e.target.closest('input, textarea, select, [contenteditable=true]')) return;
+        if (key === 'Tab') {
+            this.close();
+            if (!this._isOpen) this.element.focus({preventScroll:true});
+            return;
+        }
+        if (trigger) {
+            e.preventDefault();
+            if (key === 'Enter' || key === ' ') this.toggle();
+            else this.open();
+            if (!this._isOpen || (this._search && !key.startsWith('Arrow'))) return;
+        }
+        const rows = this._rows();
+        const i = rows.indexOf(e.target);
+        const editing = e.target === this._search;
+        let target;
+        if (trigger) target = rows.at(key === 'ArrowUp' ? -1 : 0);
+        else if (key === 'ArrowDown') target = rows[(i + 1) % rows.length];
+        else if (key === 'ArrowUp') target = i <= 0 ? (i === 0 && this._search || rows.at(-1)) : rows[i-1];
+        else if (editing && key !== 'Enter') return;
+        else if (key === 'Home') target = rows[0];
+        else if (key === 'End') target = rows.at(-1);
+        else if (key === 'ArrowLeft' && this._trail.length) this._back();
+        else if (key === 'Enter' || key === ' ' || (key === 'ArrowRight' && rows[i]?.hasAttribute('aria-haspopup'))) {
+            if (e.target.closest('.domma-dropdown-back')) return;
+            (editing ? rows[0] : rows[i])?.click();
+        } else if (key.length === 1) {
+            clearTimeout(this._typingTimer);
+            this._typed = (this._typed || '') + key.toLowerCase();
+            this._typingTimer = setTimeout(() => { this._typed = ''; }, 600);
+            target = rows.find(row => this._entries.get(row).label.toLowerCase().startsWith(this._typed));
+        } else return;
+        e.preventDefault();
+        target?.focus({preventScroll:true});
+        target?.scrollIntoView?.({block:'nearest'});
+    }
+
+    _selectItem(item, index, value, path) {
         const opts = this.options;
 
         this._selectedValue = value;
 
-        this._fire('select', {item, index, value}, this);
+        const event = {item, index, value};
+        if (path.length > 1) event.path = path;
+        if (opts.multiple) {
+            if (!this._values.delete(value)) this._values.add(value);
+            event.values = this.getSelected();
+            this._syncChecks();
+        }
+        const focused = this._menu.contains(document.activeElement);
+        this._fire('select', event, this);
 
         // Update model if bound
         if (opts.model && opts.modelKey && typeof opts.model.set === 'function') {
             // If there's a separate selectedKey, use that
             const selectedKey = opts.selectedKey || opts.modelKey + '_selected';
-            opts.model.set(selectedKey, value);
+            opts.model.set(selectedKey, this.getSelected());
         }
 
         if (opts.closeOnSelect) {
             this.close();
+            if (focused && !this._isOpen && (this._menu?.contains(document.activeElement) ||
+                document.activeElement === document.body)) this.element.focus();
         }
     }
 
@@ -1608,6 +1777,7 @@ class Dropdown extends Component {
      * @returns {this}
      */
     setItems(items) {
+        this._trail = [];
         this._items = [...items];
         if (this._isOpen) {
             this._renderMenu();
@@ -1621,6 +1791,7 @@ class Dropdown extends Component {
      * @returns {this}
      */
     addItem(item) {
+        this._trail = [];
         this._items.push(item);
         if (this._isOpen) {
             this._renderMenu();
@@ -1634,6 +1805,7 @@ class Dropdown extends Component {
      * @returns {this}
      */
     removeItem(index) {
+        this._trail = [];
         this._items.splice(index, 1);
         if (this._isOpen) {
             this._renderMenu();
@@ -1643,11 +1815,27 @@ class Dropdown extends Component {
     }
 
     /**
-     * The value of the last chosen item, or null.
+     * The last value or null, or a fresh array of values in multiple mode.
      * @returns {any}
      */
     getSelected() {
-        return this._selectedValue;
+        return this.options.multiple ? [...this._values] : this._selectedValue;
+    }
+
+    _syncChecks() {
+        for (const row of this._menu?.querySelectorAll('[role=menuitemcheckbox]') || []) {
+            row.setAttribute('aria-checked', String(this._values.has(row.dataset.value)));
+        }
+    }
+
+    /** Clear the selection without firing a select event. */
+    clearSelection() {
+        this._selectedValue = null;
+        this._values.clear();
+        this._syncChecks();
+        const {model, modelKey, selectedKey} = this.options;
+        if (modelKey) model?.set?.(selectedKey || modelKey + '_selected', this.getSelected());
+        return this;
     }
 
     /**
@@ -1672,7 +1860,7 @@ class Dropdown extends Component {
             this._outsideClickHandler = null;
         }
         if (this._keydownHandler) {
-            document.removeEventListener('keydown', this._keydownHandler);
+            document.removeEventListener('keydown', this._keydownHandler, true);
             this._keydownHandler = null;
         }
         if (this._modelUnsubscribe && typeof this._modelUnsubscribe === 'function') {
@@ -1683,6 +1871,12 @@ class Dropdown extends Component {
             this._menu = null;
         }
         this._isOpen = false;
+        this._search = this._list = null;
+        clearTimeout(this._typingTimer);
+        for (const [name, value] of this._originalAria || []) {
+            if (value === null) this.element.removeAttribute(name);
+            else this.element.setAttribute(name, value);
+        }
     }
 }
 

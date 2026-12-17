@@ -8,6 +8,34 @@ sortOrder: 50
 
 [hero title="Dropdown" tagline="Display contextual menus and option lists with smart positioning and keyboard navigation" align="center"][/hero]
 
+## Dropdown builder
+
+Choose a position and try filtering across categories. Turn on multiple selection to compare checked choices with a single action. The builder includes the JavaScript for your settings.
+
+[showcase-demo id="showcase/elements/dropdown/builder" title="Dropdown builder" /]
+
+### Search and multiple selection
+
+```js
+const topics = E.dropdown('#topics', {
+    searchable: true,
+    multiple: true,
+    selected: ['cloud'],
+    items: [
+        {label: 'Engineering', submenu: [
+            {label: 'Cloud', value: 'cloud'},
+            {label: 'Security', value: 'security'}
+        ]},
+        {label: 'Product news', value: 'news'}
+    ],
+    onSelect: ({value, values}) => console.log(value, values)
+});
+```
+
+Nested choices open in the same panel. Search matches labels and their parent categories within the current level. A result keeps its original index and includes a `path` of indexes when nested. Give each choice a unique, stable `value` when updating lists. Values are strings, including numeric values supplied by the application.
+
+With `multiple: true`, choosing an item toggles its check mark. The menu stays open unless you set `closeOnSelect: true`. The callback receives the toggled `value` and an array of current `values`. If you bind a model, its selection field receives the array. Single selection keeps the original callback shape for flat lists.
+
 ## Overview
 
 Dropdowns display contextual menus and option lists. They're perfect for navigation menus, action lists, and settings panels. Domma's dropdown supports positioning, triggers, and dynamic content.
@@ -152,16 +180,15 @@ const dropdown = Domma.elements.dropdown('#user-dropdown', {
 
 ### Accessibility
 
-- **Keyboard Navigation** - Use arrow keys to navigate items, Enter to select, Escape to close
-- **ARIA Attributes** - Add `aria-haspopup="true"` and `aria-expanded` to toggle button
-- **Focus Management** - Focus moves to first item when opened
-- **Screen Readers** - Use semantic ```` elements for triggers
+Use a native button for the trigger. Domma manages `aria-haspopup` and `aria-expanded`. Press Down or Up to open at the first or last available choice. Home and End jump to the ends. Type a prefix on a focused item to move to a match. Enter or Space selects an item.
+
+Right opens a category and Left returns to its parent. In the search field, Left and Right move the caret. Down moves to the results and Enter chooses the first available result. Escape clears a search, returns one level or closes the dropdown and restores trigger focus.
 
 ### UX Guidelines
 
 - **Clear Trigger** - Make dropdown button visually distinct with chevron icon
 - **Logical Grouping** - Use dividers and headers to organise menu items
-- **Close on Action** - Enable `closeOnClick` for action menus
+- **Close on Action** - Enable `closeOnSelect` for action menus
 - **Hover Delay** - Add slight delay for hover triggers to prevent accidental opens
 
 ### Performance
@@ -174,11 +201,15 @@ const dropdown = Domma.elements.dropdown('#user-dropdown', {
 [table striped="true"]
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `items` | Array | `[]` | Menu items array. Each item: `{ text, value, class }` or `{ header }` or `{ divider: true }` |
+| `items` | Array | `[]` | Strings or objects with `label`, `value`, `disabled`, `submenu`, `header` or `divider` |
+| `searchable` | Boolean | `false` | Show a search field |
+| `searchPlaceholder` | String | Search menu | Field placeholder and accessible name |
+| `multiple` | Boolean | `false` | Toggle checked choices |
+| `selected` | Array | `[]` | Initial string values in multiple mode |
 | `trigger` | String | `'click'` | Trigger type: 'click' or 'hover' |
 | `position` | String | `'bottom-start'` | Side plus alignment: `bottom`, `top`, `left` or `right`, each with `-start` or `-end` |
 | `flip` | Boolean | `true` | Flip to the opposite side, and clamp to the viewport, rather than open off screen |
-| `closeOnSelect` | Boolean | `true` | Close when an item is chosen |
+| `closeOnSelect` | Boolean | `true` | Close when an item is chosen. Defaults to false in multiple mode |
 | `closeOnClickOutside` | Boolean | `true` | Close when clicking outside the trigger and menu |
 | `closeOnEscape` | Boolean | `true` | Close on Esc and return focus to the trigger |
 | `closeOthers` | Boolean | `true` | Opening this dropdown closes any other open one |
@@ -189,7 +220,7 @@ const dropdown = Domma.elements.dropdown('#user-dropdown', {
 | `offset` | Array | `[0, 4]` | `[x, y]` gap between trigger and menu, in px |
 | `onOpen` | Function | `null` | Open callback |
 | `onClose` | Function | `null` | Close callback |
-| `onSelect` | Function | `null` | Item selection callback - receives selected item object |
+| `onSelect` | Function | `null` | Receives the selection event and dropdown instance |
 [/table]
 
 ### Methods
@@ -204,7 +235,8 @@ const dropdown = Domma.elements.dropdown('#user-dropdown', {
 | `setItems(items)` | Replace the item list, re-rendering if the menu is open |
 | `addItem(item)` | Append one item |
 | `removeItem(index)` | Remove the item at `index` |
-| `getSelected()` | The value of the last selected item |
+| `getSelected()` | The last value or null in single mode, or a fresh array in multiple mode |
+| `clearSelection()` | Clear the selection and update the bound field without firing onSelect |
 | `destroy()` | Remove dropdown and clean up |
 [/table]
 
@@ -213,12 +245,12 @@ const dropdown = Domma.elements.dropdown('#user-dropdown', {
 [table striped="true"]
 | Class | Description |
 | --- | --- |
-| `.dropdown` | Container element |
-| `.dropdown-toggle` | Trigger button |
-| `.dropdown-menu` | Menu container |
-| `.dropdown-item` | Menu item link |
-| `.dropdown-divider` | Visual separator |
-| `.dropdown-header` | Section header text |
+| `.domma-dropdown-menu` | Floating menu container |
+| `.domma-dropdown-item` | Menu choice |
+| `.domma-dropdown-divider` | Visual separator |
+| `.domma-dropdown-header` | Section header |
+| `.domma-dropdown-search` | Optional search field |
+| `.domma-dropdown-back` | Return to the parent category |
 [/table]
 
 ## Config Engine

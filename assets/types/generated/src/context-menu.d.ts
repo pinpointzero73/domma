@@ -408,6 +408,7 @@ declare class ContextMenu extends Component {
     _node: HTMLElement | null;
     _menu: any;
     _submenus: any[];
+    _owners: WeakMap<object, any>;
     _isOpen: boolean;
     _enabledFlag: boolean;
     _focusIndex: number;
@@ -560,6 +561,9 @@ declare class ContextMenu extends Component {
     _unbindOpenListeners(): void;
     _focusableItems(): any[];
     _moveFocus(delta: any): void;
+    _focusItem(item: any): void;
+    _returnToParent(depth?: number): void;
+    _activateFocused(el: any): void;
     _onKeyDown(e: any): void;
     _typeahead(char: any): void;
 }
