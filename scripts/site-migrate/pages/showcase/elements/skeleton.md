@@ -8,6 +8,8 @@ sortOrder: 50
 
 [hero title="Skeleton" tagline="Shimmering placeholders shaped like the content on its way - so the page keeps its layout while data loads" align="center"][/hero]
 
+Try the [loading and progress builder](/showcase/elements/loader) with placeholders and a failed request. Once a newer skeleton starts on the same container, the older handle cannot replace its results.
+
 ## Overview
 
 A spinner says "busy". A skeleton says *what* is coming: grey bars where the text will be, a circle for the avatar, a block for the image. The page does not jump when the data lands, and the wait feels shorter because the shape is already there.

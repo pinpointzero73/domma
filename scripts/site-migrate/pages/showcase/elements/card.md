@@ -8,6 +8,12 @@ sortOrder: 50
 
 [hero title="Card" tagline="Flexible content containers with optional headers, footers, hover effects, and collapsible functionality" align="center"][/hero]
 
+## Card and panel builder
+
+[showcase-demo id="showcase/elements/card/builder" title="Card and panel builder" /]
+
+Use `actions` for labelled buttons with an `onClick(card)` handler. Set `resizable: true` for a height slider. Call `resize(pixels)` to change the body height or `resize(0)` to reset. Enable `reorderable` on neighbouring cards and call `move(-1)` or `move(1)`. The DOM order changes without recreating the content. Save the order in your application if needed. The existing collapse preference now respects a saved expanded state.
+
 ## Overview
 
 Cards are flexible content containers that display information in a structured, visually appealing format. They're one of the most versatile UI components, perfect for showcasing products, articles, user profiles, or any grouped content.

@@ -8,6 +8,12 @@ sortOrder: 50
 
 [hero title="Sidebar Component" tagline="JSON-configurable navigation sidebar with unlimited depth nesting, mobile toggle, and theme variants. Perfect for admin panels, documentation sites, and applications with complex navigation." align="center"][/hero]
 
+## Navigation and sidebar builder
+
+[showcase-demo id="showcase/elements/sidebar/builder" title="Navigation and sidebar builder" /]
+
+Give each sidebar link a unique `section`. Enable `favourites` to pin sections, then read their keys with `getFavourites()`. An optional `favouritesKey` stores choices locally. With `revealActive`, calling `setActive(section)` opens the selected link's parent groups. Active links in the sidebar and navbar expose `aria-current="page"`. Mobile overlays close on outside click and Escape from within the sidebar.
+
 ## Features
 
 [showcase-demo id="showcase/sidebar/features" title="Features" /]

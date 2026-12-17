@@ -191,6 +191,7 @@
     "splitPane": "SplitPaneOptions",
     "tabs": "TabsOptions",
     "themePicker": "ThemePickerOptions",
+    "timePicker": "TimePickerOptions",
     "timer": "TimerOptions",
     "toast": "ToastOptions",
     "tooltip": "TooltipOptions",
@@ -1083,6 +1084,21 @@
         "kind": "boolean",
         "doc": "Sanitise string content"
       },
+      "resizable": {
+        "kind": "boolean",
+        "doc": "Show a body height control"
+      },
+      "reorderable": {
+        "kind": "boolean",
+        "doc": "Move between adjacent reorderable cards"
+      },
+      "actions": {
+        "kind": "array",
+        "of": {
+          "kind": "object"
+        },
+        "doc": "Extra panel controls"
+      },
       "clickable": {
         "kind": "boolean",
         "doc": "Clickable style (also on when `onClick` is given)"
@@ -1948,6 +1964,25 @@
       }
     },
     "DatePickerOptions": {
+      "range": {
+        "kind": "boolean",
+        "doc": "Pick two dates in a read-only input"
+      },
+      "locale": {
+        "kind": "string",
+        "doc": "Language tag for calendar names and accessible date labels"
+      },
+      "presets": {
+        "kind": "array",
+        "of": {
+          "kind": "object"
+        },
+        "doc": "Date or range shortcuts"
+      },
+      "labels": {
+        "kind": "object",
+        "doc": "Translated controls"
+      },
       "value": {
         "kind": "string",
         "kinds": [
@@ -3587,6 +3622,11 @@
       }
     },
     "LoaderOptions": {
+      "progress": {
+        "kind": "number",
+        "nullable": true,
+        "doc": "Completion percentage, null for animation"
+      },
       "type": {
         "kind": "enum",
         "values": [
@@ -5143,6 +5183,18 @@
       }
     },
     "SidebarOptions": {
+      "favourites": {
+        "kind": "boolean",
+        "doc": "Pin section links and filter navigation"
+      },
+      "favouritesKey": {
+        "kind": "string",
+        "doc": "Optional local storage key for pinned sections"
+      },
+      "revealActive": {
+        "kind": "boolean",
+        "doc": "Expand ancestors of the active section"
+      },
       "position": {
         "kind": "enum",
         "values": [
@@ -6161,6 +6213,34 @@
       "to": {
         "kind": "string",
         "doc": "Secondary swatch colour"
+      }
+    },
+    "TimePickerOptions": {
+      "value": {
+        "kind": "string",
+        "doc": "Local HH:mm value"
+      },
+      "min": {
+        "kind": "string",
+        "doc": "Earliest allowed time"
+      },
+      "max": {
+        "kind": "string",
+        "doc": "Latest allowed time"
+      },
+      "step": {
+        "kind": "number",
+        "doc": "Seconds between choices"
+      },
+      "presets": {
+        "kind": "array",
+        "of": {
+          "kind": "string"
+        },
+        "doc": "Suggested times"
+      },
+      "onChange": {
+        "kind": "function"
       }
     },
     "TimerOptions": {

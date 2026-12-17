@@ -33,6 +33,7 @@ function sizeOf(size) {
 
 /**
  * @typedef {object} LoaderOptions
+ * @property {number|null} [progress] - Completion percentage, null for animation
  * @property {LoaderType} [type='spinner'] - Animation
  * @property {'small'|'sm'|'medium'|'md'|'large'|'lg'|number} [size='medium'] - Named size or px
  * @property {string} [color='primary'] - Theme colour name, 'white', 'dark', or any CSS colour
@@ -98,13 +99,47 @@ export class Loader extends Component {
         anim.className = `dm-loader-anim dm-loader-anim-${type}`;
         anim.setAttribute('aria-hidden', 'true');
         for (let i = 0; i < PARTS[type]; i++) anim.appendChild(document.createElement('span'));
-        ind.replaceChildren(anim);
+        if (o.progress == null) ind.replaceChildren(anim);
+        else {
+            const meter = document.createElement('progress');
+            meter.max = 100;
+            meter.value = Math.max(0, Math.min(100, Number(o.progress) || 0));
+            meter.setAttribute('aria-label', ind.getAttribute('aria-label'));
+            meter.style.maxWidth = '100%';
+            ind.replaceChildren(meter);
+        }
         this._textEl = null;
         if (o.text) {
             this._textEl = document.createElement('span');
             this._textEl.className = 'dm-loader-text';
             this._textEl.textContent = String(o.text);
             ind.appendChild(this._textEl);
+        }
+    }
+
+    /** @param {number|null} percent - Pass null for the original animation */
+    setProgress(percent) {
+        this.options.progress = percent;
+        this._render();
+        return this;
+    }
+
+    /**
+     * Stay visible until the last overlapping task settles.
+     * @template T
+     * @param {Promise<T>} task
+     * @returns {Promise<T>}
+     */
+    async track(task) {
+        const batch = this._tasks ??= new Set();
+        const token = {};
+        batch.add(token);
+        try {
+            this.show();
+            return await task;
+        } finally {
+            batch.delete(token);
+            if (batch === this._tasks && !batch.size) this.hide();
         }
     }
 
@@ -213,6 +248,7 @@ export class Loader extends Component {
      * @returns {void}
      */
     destroy() {
+        this._tasks = null;
         this.indicator?.remove();
         this.element?.classList.remove('dm-loader-host');
         if (flag(this.options.fullscreen) && this.element) this.element.style.display = 'none';

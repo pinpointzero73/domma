@@ -43,6 +43,9 @@ function chevron() {
  * @property {string} [icon] - Icon name shown before the title
  * @property {string|Node} [content] - Body content: HTML (sanitised unless `safe: false`) or a Node
  * @property {boolean} [safe=true] - Sanitise string content
+ * @property {boolean} [resizable=false] - Show a body height control
+ * @property {boolean} [reorderable=false] - Move between adjacent reorderable cards
+ * @property {{label:string, onClick:(card:CardInstance)=>void}[]} [actions] - Extra panel controls
  * @property {boolean} [clickable=false] - Clickable style (also on when `onClick` is given)
  * @property {string|null} [color] - Colour variant, e.g. 'primary' adds `.card-primary`
  * @property {((card: CardInstance) => void)|null} [onCollapse] - After the body collapses
@@ -137,6 +140,7 @@ export class Card extends Component {
             this.setContent(o.content, {safe: o.safe});
         }
 
+        this._controls();
         const collapsible = flag(o.collapsible);
         el.classList.toggle('card-collapsible', collapsible);
         const header = this._header();
@@ -157,6 +161,70 @@ export class Card extends Component {
         }
     }
 
+    _controls() {
+        this._toolbar?.remove();
+        this._toolbar = null;
+        const {actions, resizable, reorderable} = this.options;
+        if (!actions?.length && !resizable && !reorderable) return;
+        const bar = this._toolbar = document.createElement('div');
+        bar.className = 'dm-card-controls';
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', this.options.title || 'Panel controls');
+        const button = (label, run) => {
+            const node = document.createElement('button');
+            node.type = 'button';
+            node.className = 'btn btn-sm btn-outline';
+            node.textContent = label;
+            node.onclick = event => {
+                event.stopPropagation();
+                run(this);
+            };
+            bar.appendChild(node);
+        };
+        if (reorderable) {
+            button('Move up', () => this.move(-1));
+            button('Move down', () => this.move(1));
+        }
+        for (const action of actions || []) button(action.label, action.onClick);
+        const body = this._body();
+        if (resizable && body) {
+            const size = document.createElement('input');
+            size.type = 'range';
+            size.min = '80';
+            size.max = '800';
+            size.value = String(body.offsetHeight || 200);
+            size.setAttribute('aria-label', 'Panel height in pixels');
+            size.oninput = () => this.resize(Number(size.value));
+            bar.appendChild(size);
+        }
+        if (this._header()) this._header().after(bar);
+        else this.element.prepend(bar);
+    }
+
+    /** @param {number} pixels - Body height, or zero to reset */
+    resize(pixels) {
+        const height = num(pixels, 0);
+        if (height > 0) this.element.style.setProperty('--dm-panel-height', height + 'px');
+        else this.element.style.removeProperty('--dm-panel-height');
+        this.element.classList.toggle('dm-card-sized', height > 0);
+        const slider = this._toolbar?.querySelector('input');
+        if (slider) slider.value = String(height || this._body()?.offsetHeight || 200);
+        return this;
+    }
+
+    /** @param {-1|1} direction */
+    move(direction) {
+        const el = this.element;
+        const next = direction < 0 ? el.previousElementSibling : el.nextElementSibling;
+        if (!this.options.reorderable || !next?._dommaComponent?.options.reorderable ||
+            !next.classList.contains('card')) return this;
+        const focus = el.contains(document.activeElement) ? document.activeElement : null;
+        if (direction < 0) next.before(el);
+        else next.after(el);
+        focus?.focus();
+        return this;
+    }
+
     _header() {
         return this.element.querySelector(':scope > .card-header');
     }
@@ -173,7 +241,7 @@ export class Card extends Component {
                 this.toggle();
                 return;
             }
-            this._fire('click', this, e);
+            if (!this._toolbar?.contains(e.target)) this._fire('click', this, e);
         });
         this._addEventListener(this.element, 'keydown', (e) => {
             const header = this._header();
@@ -192,7 +260,7 @@ export class Card extends Component {
     _restoreState() {
         const key = this._storageKey();
         const saved = key ? storage.get(key) : null;
-        if (saved?.collapsed || (!saved?.collapsed && flag(this.options.collapsed))) {
+        if (saved?.collapsed ?? flag(this.options.collapsed)) {
             this._setCollapsed(true, false, false);
         }
     }
@@ -336,6 +404,8 @@ export class Card extends Component {
         clearTimeout(this._heightTimer);
         const el = this.element;
         if (el) {
+            this._toolbar?.remove();
+            if (el.classList.contains('dm-card-sized')) this.resize(0);
             el.classList.remove(...this._added, 'card-hover', 'card-clickable', 'card-collapsible', 'card-collapsed',
                 'card-square', 'card-no-animation', 'card-shadow-none', 'card-shadow-sm', 'card-shadow-lg');
             el.style.removeProperty('--dm-card-duration');

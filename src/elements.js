@@ -5439,7 +5439,7 @@ class Navbar extends Component {
         // Mobile toggle button
         if (collapsible) {
             html += `
-                <button class="navbar-toggle" aria-label="Toggle navigation" aria-expanded="false">
+                <button type="button" class="navbar-toggle" aria-label="Toggle navigation" aria-expanded="false">
                     <span class="navbar-toggle-icon"></span>
                 </button>
             `;
@@ -5556,7 +5556,7 @@ class Navbar extends Component {
                 const isExternal = item.external || url.startsWith('http://') || url.startsWith('https://');
                 const target = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
                 if (depth === 0) {
-                    html += `<li class="navbar-item"><a href="${url}" class="navbar-link${item.active ? ' active' : ''}" data-index="${i}" data-path="${path}"${target}>${iconHTML}${item.text}</a></li>`;
+                    html += `<li class="navbar-item"><a href="${url}"${item.active ? ' aria-current="page"' : ''} class="navbar-link${item.active ? ' active' : ''}" data-index="${i}" data-path="${path}"${target}>${iconHTML}${item.text}</a></li>`;
                 } else {
                     // Preserve the legacy data-index/data-subindex pair on the
                     // first dropdown level so existing onItemClick callers keep working.
@@ -5913,6 +5913,9 @@ class Navbar extends Component {
  */
 /**
  * @typedef {object} SidebarOptions
+ * @property {boolean} [favourites=false] - Pin section links and filter navigation
+ * @property {string} [favouritesKey] - Optional local storage key for pinned sections
+ * @property {boolean} [revealActive=false] - Expand ancestors of the active section
  * @property {'left'|'right'} [position='left']
  * @property {boolean} [fixed=true] - Fixed rather than static positioning
  * @property {string} [width='250px']
@@ -5999,6 +6002,13 @@ class Sidebar extends Component {
         this._isOpen = false;
         this._isCollapsed = false;
         this._expandedItems = new Set(this.options.expandedSections || []);
+        this._favourites = new Set();
+        if (this.options.favourites && this.options.favouritesKey) {
+            try {
+                const keys = JSON.parse(localStorage.getItem(this.options.favouritesKey) || '[]');
+                if (Array.isArray(keys)) this._favourites = new Set(keys.filter(key => typeof key === 'string'));
+            } catch { /* Storage is optional. */ }
+        }
         this._init();
     }
 
@@ -6020,8 +6030,8 @@ class Sidebar extends Component {
         // Create floating toggle if initially collapsed
         if (this._isCollapsed && this.options.collapsibleDesktop) {
             // Wait for next tick to ensure DOM is ready
-            setTimeout(() => {
-                this._createFloatingToggle();
+            this._toggleTimer = setTimeout(() => {
+                if (this._isCollapsed) this._createFloatingToggle();
             }, 0);
         }
     }
@@ -6103,12 +6113,16 @@ class Sidebar extends Component {
                 const currentIcon = (this._isCollapsed && collapsibleDesktop) ? 'chevron-right' : collapseIcon;
 
                 html += `
-                    <button class="sidebar-toggle-btn" aria-label="Toggle sidebar" aria-expanded="${this._isOpen}">
+                    <button type="button" class="sidebar-toggle-btn" aria-label="Toggle sidebar" aria-expanded="${this._isOpen}">
                         <span class="sidebar-toggle-icon" data-icon="${currentIcon}" data-size="20"></span>
                     </button>
                 `;
             }
             html += '</div>';
+        }
+
+        if (this.options.favourites) {
+            html += '<button type="button" class="dm-favourite-filter" aria-pressed="false">Favourites only</button>';
         }
 
         // Navigation items
@@ -6132,6 +6146,7 @@ class Sidebar extends Component {
         // Store references
         this._toggle = this.element.querySelector('.sidebar-toggle-btn');
         this._nav = this.element.querySelector('.sidebar-nav');
+        this._syncNavigation();
         this._overlay = null; // Created on demand
         this._floatingToggle = null; // Created when collapsed
     }
@@ -6165,7 +6180,7 @@ class Sidebar extends Component {
             // Render link or toggle
             if (hasChildren) {
                 html += `
-                    <button class="sidebar-link sidebar-link-toggle ${isActive ? 'active' : ''}" data-path="${itemPath}">
+                    <button type="button" aria-expanded="${isExpanded}" class="sidebar-link sidebar-link-toggle ${isActive ? 'active' : ''}" data-path="${itemPath}">
                         ${item.icon ? `<span class="sidebar-icon" data-icon="${item.icon}" data-size="18"></span>` : ''}
                         <span class="sidebar-text">${item.text}</span>
                         ${item.badge ? `<span class="sidebar-badge">${item.badge}</span>` : ''}
@@ -6198,7 +6213,70 @@ class Sidebar extends Component {
         return html;
     }
 
+    _refreshNavigation() {
+        this._nav.innerHTML = this._renderItems(this.options.items);
+        this._syncNavigation();
+        this._scanIcons();
+        if (this.options.scrollSpy) {
+            this._scrollSpyObserver?.disconnect();
+            this._initScrollSpy();
+        }
+    }
+
+    _syncNavigation() {
+        if (this.options.favourites) {
+            this._nav.querySelectorAll('a[data-section]').forEach(link => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'dm-favourite';
+                button.setAttribute('aria-label', 'Favourite ' + link.querySelector('.sidebar-text').textContent);
+                link.after(button);
+            });
+            this._filterFavourites();
+        }
+        if (this.options.activeSection) this.setActive(this.options.activeSection);
+    }
+
+    _filterFavourites() {
+        const filter = this.element.querySelector('.dm-favourite-filter');
+        filter.setAttribute('aria-pressed', String(!!this._onlyFavourites));
+        this._nav.querySelectorAll('.dm-favourite').forEach(button => {
+            const selected = this._favourites.has(button.previousElementSibling.dataset.section);
+            button.setAttribute('aria-pressed', String(selected));
+            button.textContent = selected ? '★' : '☆';
+        });
+        this._nav.querySelectorAll('li').forEach(row => {
+            row.hidden = !!this._onlyFavourites && !row.querySelector('.dm-favourite[aria-pressed="true"]');
+        });
+    }
+
+    /** @returns {string[]} */
+    getFavourites() { return [...this._favourites]; }
+
     _bindEvents() {
+        if (this.options.favourites) this._addEventListener(this.element, 'click', event => {
+            const button = event.target.closest('.dm-favourite, .dm-favourite-filter');
+            if (!button) return;
+            if (button.classList.contains('dm-favourite-filter')) {
+                this._onlyFavourites = !this._onlyFavourites;
+            } else {
+                const key = button.previousElementSibling.dataset.section;
+                if (this._favourites.has(key)) this._favourites.delete(key);
+                else this._favourites.add(key);
+                if (this.options.favouritesKey) {
+                    try { localStorage.setItem(this.options.favouritesKey, JSON.stringify(this.getFavourites())); }
+                    catch { /* Retain changes in memory. */ }
+                }
+            }
+            this._filterFavourites();
+            if (button.closest('[hidden]')) this.element.querySelector('.dm-favourite-filter').focus();
+        });
+        this._addEventListener(this.element, 'keydown', event => {
+            if (event.key === 'Escape' && this._isOpen && !event.defaultPrevented) {
+                this.close();
+                if (!this._isOpen) event.preventDefault();
+            }
+        });
         // Toggle button - handles both mobile open/close and desktop collapse
         if (this._toggle) {
             this._addEventListener(this._toggle, 'click', (e) => {
@@ -6292,6 +6370,7 @@ class Sidebar extends Component {
     }
 
     _expandSubmenu(itemElement, submenu) {
+        itemElement.querySelector(':scope > button').setAttribute('aria-expanded', 'true');
         itemElement.classList.add('open');
         submenu.style.display = 'block';
 
@@ -6313,6 +6392,9 @@ class Sidebar extends Component {
     }
 
     _collapseSubmenu(itemElement, submenu) {
+        itemElement.querySelector(':scope > button').setAttribute('aria-expanded', 'false');
+        itemElement.classList.remove('open');
+        submenu.style.display = 'block';
         const height = submenu.scrollHeight;
         submenu.style.height = `${height}px`;
         submenu.style.overflow = 'hidden';
@@ -6322,7 +6404,7 @@ class Sidebar extends Component {
             submenu.style.height = '0';
 
             setTimeout(() => {
-                itemElement.classList.remove('open');
+                if (itemElement.classList.contains('open')) return;
                 submenu.style.display = '';
                 submenu.style.height = '';
                 submenu.style.overflow = '';
@@ -6448,12 +6530,10 @@ class Sidebar extends Component {
         if (this._overlay) return;
 
         this._overlay = document.createElement('div');
-        this._overlay.className = 'sidebar-overlay';
+        this._overlay.className = 'sidebar-overlay active';
         document.body.appendChild(this._overlay);
 
-        this._addEventListener(this._overlay, 'click', () => {
-            this.close();
-        });
+        this._overlay.onclick = () => this.close();
     }
 
     _removeOverlay() {
@@ -6694,8 +6774,20 @@ class Sidebar extends Component {
         this.element.querySelectorAll('.sidebar-link').forEach(link => {
             if (link.dataset.section === section) {
                 link.classList.add('active');
+                link.setAttribute('aria-current', 'page');
+                if (this.options.revealActive) {
+                    let group = link.closest('.has-children');
+                    while (group) {
+                        this._expandedItems.add(group.dataset.path);
+                        group.classList.add('open');
+                        group.querySelector(':scope > button').setAttribute('aria-expanded', 'true');
+                        group.querySelector(':scope > .sidebar-submenu').style.display = 'block';
+                        group = group.parentElement.closest('.has-children');
+                    }
+                }
             } else {
                 link.classList.remove('active');
+                link.removeAttribute('aria-current');
             }
         });
 
@@ -6709,9 +6801,7 @@ class Sidebar extends Component {
     setItems(items) {
         this.options.items = items;
         this._expandedItems.clear();
-        this._render();
-        this._bindEvents();
-        this._scanIcons();
+        this._refreshNavigation();
         return this;
     }
 
@@ -6726,9 +6816,7 @@ class Sidebar extends Component {
         } else {
             this.options.items.splice(index, 0, item);
         }
-        this._render();
-        this._bindEvents();
-        this._scanIcons();
+        this._refreshNavigation();
         return this;
     }
 
@@ -6739,9 +6827,7 @@ class Sidebar extends Component {
     removeItem(index) {
         if (index >= 0 && index < this.options.items.length) {
             this.options.items.splice(index, 1);
-            this._render();
-            this._bindEvents();
-            this._scanIcons();
+            this._refreshNavigation();
         }
         return this;
     }
@@ -6784,6 +6870,8 @@ class Sidebar extends Component {
      * @returns {void}
      */
     destroy() {
+        clearTimeout(this._toggleTimer);
+        this._removePush();
         // Disconnect scroll-spy observer
         if (this._scrollSpyObserver) {
             this._scrollSpyObserver.disconnect();
@@ -10581,6 +10669,10 @@ function dpSameDay(a, b) {
 
 /**
  * @typedef {object} DatePickerOptions
+ * @property {boolean} [range=false] - Pick two dates in a read-only input
+ * @property {string} [locale] - Language tag for calendar names and accessible date labels
+ * @property {{label:string,start:string,end?:string}[]} [presets] - Date or range shortcuts
+ * @property {{today?:string,clear?:string,month?:string,year?:string,previous?:string,next?:string,choose?:string}} [labels] - Translated controls
  * @property {string|Date|null} [value=null] - Initial date; null reads the input
  * @property {string} [format='YYYY-MM-DD'] - What the input shows (YYYY YY MMMM MMM MM M DDDD DDD DD D); the value stays ISO
  * @property {string|Date|null} [min=null] - Earliest selectable date
@@ -10690,7 +10782,17 @@ class DatePicker extends Component {
         input.setAttribute('autocomplete', 'off');
         input.setAttribute('aria-haspopup', 'dialog');
         input.setAttribute('aria-expanded', 'false');
-        if (opts.readonlyInput) input.readOnly = true;
+        this._readOnly = input.readOnly;
+        if (opts.readonlyInput || opts.range) input.readOnly = true;
+        this._labels = opts.labels || {};
+        if (opts.locale) {
+            try {
+                const format = config => new Intl.DateTimeFormat(opts.locale, config);
+                this._month = format({month:'long'});
+                this._weekday = format({weekday:'long'});
+                this._fullDate = format({dateStyle:'full'});
+            } catch { /* Keep the English defaults for an unknown language tag. */ }
+        }
         if (opts.placeholder !== null) input.placeholder = opts.placeholder;
         else if (!input.placeholder) input.placeholder = opts.format;
 
@@ -10698,10 +10800,16 @@ class DatePicker extends Component {
             ? opts.value
             : input.value;
         this._value = this._clamp(dpFromIso(initial));
+        if (opts.range && typeof initial === 'string' && initial.includes(' / ')) {
+            this._value = null;
+            const [start, end] = initial.split(' / ');
+            this.setRange(start, end, {silent:true});
+        }
         this._view = this._value ? new Date(this._value) : this._clamp(new Date()) || new Date();
         this._renderInput();
 
         if (opts.inline) {
+            input.setAttribute('aria-expanded', 'true');
             this._buildPanel();
             input.insertAdjacentElement('afterend', this._panel);
             this._panel.classList.add('dm-datepicker--inline');
@@ -10711,7 +10819,7 @@ class DatePicker extends Component {
         }
 
         this._addEventListener(input, 'click', () => this.open());
-        if (opts.openOnFocus) this._addEventListener(input, 'focus', () => this.open());
+        if (opts.openOnFocus) this._addEventListener(input, 'focus', () => { if (!this._returning) this.open(); });
         this._addEventListener(input, 'keydown', e => this._onInputKey(e));
         // Typing is a legitimate way to set a date, so what was typed is parsed
         // on the way out rather than being thrown away when the popup closes.
@@ -10746,6 +10854,7 @@ class DatePicker extends Component {
      * @returns {this}
      */
     setValue(value, {silent = false, fromInput = false} = {}) {
+        if (this.options.range) return this.setRange(value, null, {silent});
         const next = this._clamp(dpFromIso(value));
         const changed = !dpSameDay(next, this._value) || (!next !== !this._value);
         this._value = next;
@@ -10754,24 +10863,64 @@ class DatePicker extends Component {
         this._renderInput();
         if (this._panel) this._paint();
 
-        if (changed && !silent) {
-            // The events a typed change would have fired. Without them nothing
-            // bound to the input - a model, a form, a listener - ever hears
-            // that the calendar was used.
-            if (!fromInput) {
-                this._suppress = true;
-                this.element.dispatchEvent(new Event('input', {bubbles: true}));
-                this.element.dispatchEvent(new Event('change', {bubbles: true}));
-                this._suppress = false;
-            }
-            this._fire('change', this.getValue(), this.getDate(), this);
-        }
+        if (changed && !silent) this._notifyChange(fromInput);
         return this;
+    }
+
+    _notifyChange(fromInput) {
+        // The events a typed change would have fired. Without them nothing
+        // bound to the input - a model, a form, a listener - ever hears
+        // that the calendar was used.
+        if (!fromInput) {
+            this._suppress = true;
+            this.element.dispatchEvent(new Event('input', {bubbles: true}));
+            this.element.dispatchEvent(new Event('change', {bubbles: true}));
+            this._suppress = false;
+        }
+        this._fire('change', this.getValue(), this.getDate(), this);
     }
 
     /** @returns {this} */
     clear() {
         return this.setValue('');
+    }
+
+    /** @returns {{start:string,end:string}} */
+    getRange() {
+        return {start:this.getValue(), end:this._end ? dpToIso(this._end) : ''};
+    }
+
+    /**
+     * @param {string|Date|null} start
+     * @param {string|Date|null} end
+     * @param {{silent?:boolean}} [options]
+     */
+    setRange(start, end, {silent = false} = {}) {
+        if (!this.options.range) return this.setValue(start, {silent});
+        let first = dpFromIso(start);
+        let last = dpFromIso(end);
+        if ((start && !first) || (end && !last) || (!first && last) ||
+            (first && this._disabled(first)) || (last && this._disabled(last))) return this;
+        if (last && last < first) [first, last] = [last, first];
+        const changed = Number(first) !== Number(this._value) || Number(last) !== Number(this._end ?? null)
+            || !!first !== !!this._value || !!last !== !!this._end;
+        this._value = first;
+        this._end = last;
+        if (first) this._view = new Date(first);
+        this._renderInput();
+        if (this._panel) this._paint();
+        if (changed && !silent) this._notifyChange(false);
+        return this;
+    }
+
+    _choose(date) {
+        if (this.options.range && this._value && !this._end) this.setRange(this._value, date);
+        else this.setValue(date);
+        if (this.options.range && !this._end) {
+            this._moveFocus(this._value);
+            return;
+        }
+        if (this.options.closeOnSelect && !this.options.inline) this.close({focus:true});
     }
 
     _renderInput() {
@@ -10781,6 +10930,7 @@ class DatePicker extends Component {
         this._suppress = false;
         // When what is shown is not the value, the value still has to be
         // readable off the element by anything that did not ask this instance.
+        if (this._end) this.element.value += ' / ' + dpFormat(this._end, this.options.format);
         if (this.options.format === 'YYYY-MM-DD') delete this.element.dataset.date;
         else this.element.dataset.date = iso;
     }
@@ -10826,7 +10976,7 @@ class DatePicker extends Component {
         if (this.options.weekNumbers) panel.setAttribute('data-week-numbers', '');
         panel.setAttribute('role', 'dialog');
         panel.setAttribute('aria-modal', 'false');
-        panel.setAttribute('aria-label', 'Choose a date');
+        panel.setAttribute('aria-label', this._labels.choose || 'Choose a date');
 
         const head = document.createElement('div');
         head.className = 'dm-datepicker-head';
@@ -10834,14 +10984,14 @@ class DatePicker extends Component {
         const prev = document.createElement('button');
         prev.type = 'button';
         prev.className = 'dm-datepicker-nav';
-        prev.setAttribute('aria-label', 'Previous month');
+        prev.setAttribute('aria-label', this._labels.previous || 'Previous month');
         prev.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
         this._addEventListener(prev, 'click', () => this._shiftMonth(-1));
 
         const next = document.createElement('button');
         next.type = 'button';
         next.className = 'dm-datepicker-nav';
-        next.setAttribute('aria-label', 'Next month');
+        next.setAttribute('aria-label', this._labels.next || 'Next month');
         next.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>';
         this._addEventListener(next, 'click', () => this._shiftMonth(1));
 
@@ -10850,11 +11000,11 @@ class DatePicker extends Component {
         // hand-rolled calendar.
         const monthSelect = document.createElement('select');
         monthSelect.className = 'dm-datepicker-select';
-        monthSelect.setAttribute('aria-label', 'Month');
+        monthSelect.setAttribute('aria-label', this._labels.month || 'Month');
         DP_MONTHS.forEach((name, index) => {
             const option = document.createElement('option');
             option.value = String(index);
-            option.textContent = name;
+            option.textContent = this._month?.format(new Date(2024, index, 1)) || name;
             monthSelect.appendChild(option);
         });
         this._addEventListener(monthSelect, 'change', () => {
@@ -10864,7 +11014,7 @@ class DatePicker extends Component {
 
         const yearSelect = document.createElement('select');
         yearSelect.className = 'dm-datepicker-select';
-        yearSelect.setAttribute('aria-label', 'Year');
+        yearSelect.setAttribute('aria-label', this._labels.year || 'Year');
         this._addEventListener(yearSelect, 'change', () => {
             this._view = new Date(Number(yearSelect.value), this._view.getMonth(), 1);
             this._paint();
@@ -10894,8 +11044,7 @@ class DatePicker extends Component {
         this._addEventListener(grid, 'click', e => {
             const cell = e.target.closest('[data-dm-date]');
             if (!cell || cell.hasAttribute('aria-disabled')) return;
-            this.setValue(cell.dataset.dmDate);
-            if (this.options.closeOnSelect && !this.options.inline) this.close({focus: true});
+            this._choose(cell.dataset.dmDate);
         });
 
         this._addEventListener(panel, 'keydown', e => this._onPanelKey(e));
@@ -10951,7 +11100,8 @@ class DatePicker extends Component {
             header.appendChild(spacer);
         }
         for (let i = 0; i < 7; i++) {
-            const name = DP_WEEKDAYS[(opts.firstDay + i) % 7];
+            const day = (opts.firstDay + i) % 7;
+            const name = this._weekday?.format(new Date(2024, 0, 7 + day)) || DP_WEEKDAYS[day];
             const cell = document.createElement('span');
             cell.className = 'dm-datepicker-weekday';
             cell.setAttribute('role', 'columnheader');
@@ -10988,11 +11138,12 @@ class DatePicker extends Component {
                 cell.dataset.dmDate = dpToIso(date);
                 cell.setAttribute('role', 'gridcell');
                 cell.textContent = String(date.getDate());
-                cell.setAttribute('aria-label', dpFormat(date, 'DDDD D MMMM YYYY'));
+                cell.setAttribute('aria-label', this._fullDate?.format(date) || dpFormat(date, 'DDDD D MMMM YYYY'));
 
                 if (date.getMonth() !== view.getMonth()) cell.classList.add('is-outside');
                 if (dpSameDay(date, today)) cell.classList.add('is-today');
-                if (dpSameDay(date, this._value)) {
+                if (this._end && date > this._value && date < this._end) cell.classList.add('in-range');
+                if (dpSameDay(date, this._value) || dpSameDay(date, this._end)) {
                     cell.classList.add('is-selected');
                     cell.setAttribute('aria-selected', 'true');
                 }
@@ -11011,6 +11162,12 @@ class DatePicker extends Component {
             grid.appendChild(row);
         }
 
+        const cursor = grid.querySelector('[tabindex="0"]');
+        if (!cursor || cursor.disabled) {
+            if (cursor) cursor.tabIndex = -1;
+            const first = grid.querySelector('button:not(:disabled):not(.is-outside)') || grid.querySelector('button:not(:disabled)');
+            if (first) first.tabIndex = 0;
+        }
         this._paintFoot();
     }
 
@@ -11019,21 +11176,35 @@ class DatePicker extends Component {
         foot.textContent = '';
         const opts = this.options;
 
+        for (const preset of opts.presets || []) {
+            const start = dpFromIso(preset.start);
+            const end = opts.range ? dpFromIso(preset.end || preset.start) : start;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'dm-datepicker-action';
+            button.textContent = preset.label;
+            button.disabled = !start || !end || this._disabled(start) || this._disabled(end);
+            button.addEventListener('click', () => {
+                if (opts.range) this.setRange(start, end);
+                else this.setValue(start);
+                if (opts.closeOnSelect && !opts.inline) this.close({focus:true});
+            });
+            foot.appendChild(button);
+        }
         if (opts.todayButton) {
             const todayBtn = document.createElement('button');
             todayBtn.type = 'button';
             todayBtn.className = 'dm-datepicker-action';
-            todayBtn.textContent = 'Today';
+            todayBtn.textContent = this._labels.today || 'Today';
             todayBtn.addEventListener('click', () => {
-                const today = new Date();
+                const today = dpFromIso(new Date());
                 if (this._disabled(today)) {
                     // Still useful as navigation even when today cannot be picked.
                     this._view = new Date(today.getFullYear(), today.getMonth(), 1);
                     this._paint();
                     return;
                 }
-                this.setValue(dpToIso(today));
-                if (opts.closeOnSelect && !opts.inline) this.close({focus: true});
+                this._choose(dpToIso(today));
             });
             foot.appendChild(todayBtn);
         }
@@ -11042,7 +11213,7 @@ class DatePicker extends Component {
             const clearBtn = document.createElement('button');
             clearBtn.type = 'button';
             clearBtn.className = 'dm-datepicker-action';
-            clearBtn.textContent = 'Clear';
+            clearBtn.textContent = this._labels.clear || 'Clear';
             clearBtn.disabled = !this._value;
             clearBtn.addEventListener('click', () => {
                 this.clear();
@@ -11073,7 +11244,10 @@ class DatePicker extends Component {
         if (this._isOpen || this.options.inline || this.element.disabled) return this;
         if (this._fire('beforeopen', this) === false) return this;
 
-        if (DatePicker._open && DatePicker._open !== this) DatePicker._open.close();
+        if (DatePicker._open && DatePicker._open !== this) {
+            DatePicker._open.close();
+            if (DatePicker._open) return this;
+        }
 
         if (!this._panel) this._buildPanel();
         // On the body, not beside the input: a calendar inside a slideover or a
@@ -11098,7 +11272,7 @@ class DatePicker extends Component {
             // Capture, and on the NEXT frame: the click that opened this panel
             // is still propagating, and a listener added synchronously would
             // catch it and close again immediately.
-            setTimeout(() => document.addEventListener('mousedown', this._onOutside, true), 0);
+            this._outsideTimer = setTimeout(() => document.addEventListener('mousedown', this._onOutside, true), 0);
         }
         window.addEventListener('resize', this._onReposition);
         window.addEventListener('scroll', this._onReposition, true);
@@ -11115,6 +11289,7 @@ class DatePicker extends Component {
         if (!this._isOpen || this.options.inline) return this;
         if (!this._mayClose(this)) return this;
 
+        clearTimeout(this._outsideTimer);
         document.removeEventListener('mousedown', this._onOutside, true);
         window.removeEventListener('resize', this._onReposition);
         window.removeEventListener('scroll', this._onReposition, true);
@@ -11123,7 +11298,10 @@ class DatePicker extends Component {
         this._isOpen = false;
         if (DatePicker._open === this) DatePicker._open = null;
         this.element.setAttribute('aria-expanded', 'false');
-        if (focus) this.element.focus();
+        if (focus) {
+            this._returning = true;
+            try { this.element.focus(); } finally { this._returning = false; }
+        }
 
         this._fire('close', this);
         return this;
@@ -11183,6 +11361,7 @@ class DatePicker extends Component {
         // Never off the right edge, and never off the left in the correcting.
         left = Math.max(8, Math.min(left, window.innerWidth - size.width - 8));
 
+        top = Math.max(8, Math.min(top, window.innerHeight - size.height - 8));
         panel.style.top = `${top + window.scrollY}px`;
         panel.style.left = `${left + window.scrollX}px`;
         panel.style.visibility = '';
@@ -11192,10 +11371,10 @@ class DatePicker extends Component {
 
     _onInputKey(e) {
         if (e.key === 'ArrowDown' || e.key === 'Enter') {
-            if (!this._isOpen) {
+            if (!this._isOpen || e.key === 'ArrowDown') {
                 e.preventDefault();
                 this.open();
-                this._panel?.querySelector('[tabindex="0"]')?.focus();
+                if (this._isOpen) this._panel?.querySelector('[tabindex="0"]')?.focus();
             }
             return;
         }
@@ -11206,18 +11385,29 @@ class DatePicker extends Component {
     }
 
     _onPanelKey(e) {
+        if (e.target.tagName === 'SELECT' && e.key !== 'Escape') return;
         const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[e.key];
-        const focused = this._focused || this._value || new Date();
+        const focused = dpFromIso(e.target.dataset.dmDate) || this._focused || this._value || new Date();
 
         if (step !== undefined) {
             e.preventDefault();
-            this._moveFocus(new Date(focused.getFullYear(), focused.getMonth(), focused.getDate() + step));
+            const target = new Date(focused);
+            // Bound the search even if the caller has disabled the entire calendar.
+            for (let i = 0; i < 42; i++) {
+                target.setDate(target.getDate() + step);
+                if (!this._disabled(target)) {
+                    this._moveFocus(target);
+                    break;
+                }
+            }
             return;
         }
         if (e.key === 'PageUp' || e.key === 'PageDown') {
             e.preventDefault();
             const delta = e.key === 'PageUp' ? -1 : 1;
-            this._moveFocus(new Date(focused.getFullYear(), focused.getMonth() + delta, focused.getDate()));
+            const target = new Date(focused.getFullYear(), focused.getMonth() + delta + 1, 0);
+            target.setDate(Math.min(focused.getDate(), target.getDate()));
+            this._moveFocus(target);
             return;
         }
         if (e.key === 'Home' || e.key === 'End') {
@@ -11236,12 +11426,14 @@ class DatePicker extends Component {
 
     /** Move the keyboard cursor, following it into the next month if need be. */
     _moveFocus(date) {
+        date = this._clamp(date);
+        if (!date) return;
         this._focused = date;
         if (date.getMonth() !== this._view.getMonth() || date.getFullYear() !== this._view.getFullYear()) {
             this._view = new Date(date.getFullYear(), date.getMonth(), 1);
         }
         this._paint();
-        this._panel?.querySelector(`[data-dm-date="${dpToIso(date)}"]`)?.focus();
+        this._panel?.querySelector('[tabindex="0"]')?.focus();
     }
 
     // ---- lifecycle ------------------------------------------------------
@@ -11251,6 +11443,8 @@ class DatePicker extends Component {
      */
     destroy() {
         this._forcedClose();
+        if (this.element && this.options.range) this.element.readOnly = this._readOnly;
+        if (this.element && this.options.inline) this.element.setAttribute('aria-expanded', 'false');
         this._panel?.remove();
         this._panel = null;
         super.destroy();
@@ -11258,6 +11452,73 @@ class DatePicker extends Component {
 }
 
 // ============================================
+// Time picker
+/**
+ * @typedef {object} TimePickerOptions
+ * @property {string} [value] - Local HH:mm value
+ * @property {string} [min] - Earliest allowed time
+ * @property {string} [max] - Latest allowed time
+ * @property {number} [step] - Seconds between choices
+ * @property {string[]} [presets] - Suggested times
+ * @property {(value:string,picker:TimePicker)=>void} [onChange]
+ */
+let timeListId = 0;
+class TimePicker extends Component {
+    static componentName = 'time-picker';
+
+    /** @param {string|HTMLInputElement} selector @param {TimePickerOptions} [options] */
+    constructor(selector, options = {}) {
+        super(selector, options);
+        const input = this.element;
+        if (!input) return;
+        this._original = new Map(['type','min','max','step','list'].map(key => [key, input.getAttribute(key)]));
+        input.type = 'time';
+        for (const key of ['min','max','step']) {
+            if (options[key] != null) input.setAttribute(key, String(options[key]));
+        }
+        if (options.presets?.length) {
+            const list = this._list = document.createElement('datalist');
+            list.id = 'dm-times-' + (++timeListId);
+            for (const value of options.presets) {
+                const option = document.createElement('option');
+                option.value = value;
+                list.appendChild(option);
+            }
+            input.after(list);
+            input.setAttribute('list', list.id);
+        }
+        if (options.value != null) this.setValue(options.value, {silent:true});
+        this._addEventListener(input, 'change', () => this._fire('change', this.getValue(), this));
+    }
+
+    /** @returns {string} */
+    getValue() { return this.element.value; }
+
+    /** @param {string} value @param {{silent?:boolean}} [options] */
+    setValue(value, {silent = false} = {}) {
+        const input = this.element;
+        const before = input.value;
+        input.value = value;
+        if (value && (!input.value || !input.validity.valid)) input.value = before;
+        if (!silent && before !== input.value) {
+            input.dispatchEvent(new Event('input', {bubbles:true}));
+            input.dispatchEvent(new Event('change', {bubbles:true}));
+        }
+        return this;
+    }
+
+    clear() { return this.setValue(''); }
+
+    destroy() {
+        this._list?.remove();
+        for (const [key, value] of this._original || []) {
+            if (value == null) this.element.removeAttribute(key);
+            else this.element.setAttribute(key, value);
+        }
+        super.destroy();
+    }
+}
+
 // Elements Module Export
 // ============================================
 
@@ -11367,6 +11628,7 @@ class DatePicker extends Component {
  * @property {(options?: AlarmOptions) => AlarmInstance} alarm - The page's alarm manager (a singleton)
  * @property {(selector: string|HTMLElement, options?: AutocompleteOptions) => AutocompleteInstance} autocomplete - Suggestions under a text input
  * @property {(selector: string|HTMLElement, options?: PillboxOptions) => PillboxInstance} pillbox - Multi-value pill input
+ * @property {(selector: string|HTMLInputElement, options?: TimePickerOptions) => TimePicker} timePicker
  * @property {(selector: string|HTMLElement, options?: DatePickerOptions) => DatePickerInstance} datePicker
  *   A themed calendar attached to an input, writing ISO `YYYY-MM-DD`
  * @property {(selector: string|HTMLElement, options: ChooserOptions) => ChooserInstance} chooser
@@ -11785,6 +12047,10 @@ export const elements = {
             this._instances.set(instance.element, instance);
         }
         return instance;
+    },
+
+    timePicker(selector, options = {}) {
+        return new TimePicker(selector, options);
     },
 
     chooser(selector, options = {}) {

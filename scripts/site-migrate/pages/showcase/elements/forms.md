@@ -8,6 +8,14 @@ sortOrder: 50
 
 [hero title="Forms" tagline="Comprehensive form controls and layouts with validation styling - CSS-only components" align="center"][/hero]
 
+## Date and time builder
+
+[showcase-demo id="showcase/elements/date-picker/builder" title="Date and time builder" /]
+
+Use `E.datePicker(input, {range:true})` for a read-only range. Pass ISO dates to `setRange(start, end)` and read `getRange()` for both ISO endpoints. The existing `getValue()` and change callback return the start date. Min, max and disabled dates constrain endpoints. A preset accepts `label`, `start` and an optional `end`. Set `locale` for calendar names and accessible date labels. Use `labels` for translated controls and `format` for the text shown in the field.
+
+`E.timePicker(input, {min:'08:00', max:'18:00', step:900})` uses local time with a step in seconds. Use `setValue('09:30')`, `getValue()`, `clear()` and `destroy()`. Native time controls and datalist suggestions vary by browser.
+
 ## Overview
 
 Forms provide a comprehensive set of form controls and layouts. Includes inputs, textareas, selects, checkboxes, radios, switches, and validation styling. All components work with native HTML form elements enhanced with Domma's theme-aware styling.

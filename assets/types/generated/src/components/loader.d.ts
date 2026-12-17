@@ -1,6 +1,7 @@
 /** @typedef {'spinner'|'dots'|'pulse'|'bars'} LoaderType */
 /**
  * @typedef {object} LoaderOptions
+ * @property {number|null} [progress] - Completion percentage, null for animation
  * @property {LoaderType} [type='spinner'] - Animation
  * @property {'small'|'sm'|'medium'|'md'|'large'|'lg'|number} [size='medium'] - Named size or px
  * @property {string} [color='primary'] - Theme colour name, 'white', 'dark', or any CSS colour
@@ -38,6 +39,15 @@ export class Loader extends Component {
     _visible: boolean | undefined;
     _render(): void;
     _textEl: HTMLSpanElement | null | undefined;
+    /** @param {number|null} percent - Pass null for the original animation */
+    setProgress(percent: number | null): this;
+    /**
+     * Stay visible until the last overlapping task settles.
+     * @template T
+     * @param {Promise<T>} task
+     * @returns {Promise<T>}
+     */
+    track<T>(task: Promise<T>): Promise<T>;
     _setShown(shown: any): void;
     /** @returns {this} */
     show(): this;
@@ -80,10 +90,15 @@ export class Loader extends Component {
      */
     setColor(color: string): this;
     _applyOptions(): void;
+    _tasks: any;
 }
 export default Loader;
 export type LoaderType = "spinner" | "dots" | "pulse" | "bars";
 export type LoaderOptions = {
+    /**
+     * - Completion percentage, null for animation
+     */
+    progress?: number | null | undefined;
     /**
      * - Animation
      */
