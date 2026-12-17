@@ -1,6 +1,6 @@
 {
-  "version": "1.5.0",
-  "generated": "2026-12-15T23:35:19.032Z",
+  "version": "1.6.0",
+  "generated": "2026-12-17T04:01:14.697Z",
   "spa": [
     {
       "source": "kickstart-files/spa/.claude/memory/MEMORY.md",
@@ -815,6 +815,14 @@
     {
       "source": "kickstart-files/types/generated/src/components/badge.d.ts",
       "path": "frontend/types/generated/src/components/badge.d.ts",
+      "category": "ai",
+      "required": false,
+      "group": "ai",
+      "mode": "mpa"
+    },
+    {
+      "source": "kickstart-files/types/generated/src/components/button.d.ts",
+      "path": "frontend/types/generated/src/components/button.d.ts",
       "category": "ai",
       "required": false,
       "group": "ai",
