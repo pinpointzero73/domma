@@ -7,7 +7,7 @@ sortOrder: 10
 ---
 
 [hero title="Get started with Domma" tagline="Single-page for app-like experiences, multi-page for content sites. Up and running in about 30 seconds." size="lg" align="center"]
-[badge variant="primary"]30-second setup[/badge] [badge variant="primary"]Zero dependencies[/badge] [badge variant="primary"]14 themes, light and dark[/badge]
+[badge variant="primary"]30-second setup[/badge] [badge variant="primary"]Zero dependencies[/badge] [badge variant="primary"]39 themes in the live picker[/badge]
 
 [button href="/quickstart/spa" variant="primary"]QuickStart: SPA[/button] [button href="/quickstart/mpa" variant="secondary"]QuickStart: MPA[/button]
 [/hero]
@@ -47,7 +47,7 @@ Skip the question with `npx domma-js init --spa` or `npx domma-js init --mpa`.
 
 ## Choose your architecture
 
-Both include a navbar, footer, 14 themes with light and dark variants, icons, the grid, every component, and a mobile
+Both include a navbar, footer, 39 previewable theme presets, icons, the grid, every component, and a mobile
 layout.
 
 [grid cols="2" gap="4"]

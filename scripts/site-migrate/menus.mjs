@@ -157,6 +157,22 @@ if (product && !product.items.some(i => i.url === '/changelog')) {
 }
 addIcons(menus[0].items);
 
+// The public site registers this connected component icon family before navigation renders.
+const brandModules = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/site-migrate/collections/modules/data.json'), 'utf8'));
+const brandRoutes = Object.fromEntries(brandModules.map(row => [row.data.url, row.data.icon]));
+function brandIcons(items) {
+    for (const entry of items || []) {
+        if (entry.type) continue;
+        const name = String(entry.text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        entry.icon = brandRoutes[entry.url] || `djs-${name || 'code'}`;
+        brandIcons(entry.items);
+    }
+}
+brandIcons(menus[0].items);
+menus[0].style = {...menus[0].style, fontFamily: 'Open Sans', fontSize: '14px', iconSize: '18'};
+menus[0].look = {...menus[0].look, icons: 'accent', tiles: 'accent', shine: 'hover'};
+
+
 fs.mkdirSync(OUT, {recursive: true});
 for (const m of menus) fs.writeFileSync(path.join(OUT, `${m.slug}.json`), JSON.stringify(m, null, 2) + '\n');
 fs.writeFileSync(path.join(OUT, 'menu-locations.json'), JSON.stringify({navbar: 'main', 'footer-primary': 'footer'}, null, 2) + '\n');
