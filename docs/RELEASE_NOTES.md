@@ -1,3 +1,14 @@
+### v1.16.0 - Reactive template upgrades (2026-12-19)
+
+✨ **domma-reactive 1.4.0**
+
+*   Expressions understand optional chaining (`a?.b`) and nullish defaults (`a ?? 'none'`).
+*   `{{#each}}` takes an `{{else}}` block for an empty list. Class getters stay readable inside string-rendered lists.
+*   Compiled templates read unquoted attribute values the way HTML does. Mixed text inside `<textarea>` and `<option>` stays live.
+*   Keyed lists move only the rows that must, so focus and scroll survive a reorder.
+*   `isReactive` is exported, with types. Key enumeration on tracked objects is now reactive.
+*   See the [domma-reactive 1.4.0 notes](https://github.com/pinpointzero73/domma-reactive/blob/v1.4.0/CHANGELOG.md).
+
 ### v1.15.1 - Reactive security and binding fixes (2026-12-19)
 
 🔒 **domma-reactive 1.3.4**
