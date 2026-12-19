@@ -358,7 +358,7 @@ const blueprint = {
         required: true,
         minLength: 8,
         validate: (value) => {
-            // Return true if valid, error message if invalid
+            // Return an error message (or false) to fail; anything else passes
             if (!/[A-Z]/.test(value)) {
                 return 'Password must contain at least one uppercase letter';
             }
@@ -394,23 +394,25 @@ const blueprint = {
 };
 ```
 
-#### Async Validation
+#### Server Checks
+
+`validate` is synchronous: a validator that returns a promise is not awaited, so an `async` validator
+never fails a field. Run a server check when the form is submitted and report it with `setFieldError`:
 
 ```javascript
-const blueprint = {
-    username: {
-        type: 'string',
-        required: true,
-        minLength: 3,
-        validate: async (value) => {
-            // Check username availability via API
-            const response = await fetch(`/api/check-username?username=${value}`);
-            const { available } = await response.json();
+const form = F.create(blueprint, {}, {
+    onSubmit: async (data, form) => {
+        // Check username availability via API
+        const response = await fetch(`/api/check-username?username=${encodeURIComponent(data.username)}`);
+        const { available } = await response.json();
 
-            return available ? true : 'Username already taken';
+        if (!available) {
+            form.setFieldError('username', 'Username already taken');
+            return;
         }
+        // ...save
     }
-};
+});
 ```
 
 ---
@@ -604,22 +606,24 @@ form.open();
 ### Wizard Forms (Multi-Step)
 
 ```javascript
-const wizard = F.wizard({
-    steps: [
-        {
-            title: 'Personal Info',
-            blueprint: personalInfoBlueprint
-        },
-        {
-            title: 'Account Setup',
-            blueprint: accountBlueprint
-        },
-        {
-            title: 'Preferences',
-            blueprint: preferencesBlueprint
-        }
-    ],
-    onComplete: (allData) => {
+const wizard = F.wizard('#wizard', {
+    schema: {
+        steps: [
+            {
+                title: 'Personal Info',
+                fields: personalInfoBlueprint
+            },
+            {
+                title: 'Account Setup',
+                fields: accountBlueprint
+            },
+            {
+                title: 'Preferences',
+                fields: preferencesBlueprint
+            }
+        ]
+    },
+    onSubmit: (allData) => {
         console.log('Wizard completed:', allData);
     }
 });
@@ -789,7 +793,7 @@ const contactBlueprint = {
         required: true,
         label: 'Email Address',
         placeholder: 'contact@example.com',
-        validate: async (value) => {
+        validate: (value) => {
             // Check if email is already in use
             const existing = S.get('contacts', []);
             const duplicate = existing.find(c => c.email === value);
@@ -915,12 +919,7 @@ const registrationBlueprint = {
     email: {
         type: 'email',
         required: true,
-        label: 'Email Address',
-        validate: async (value) => {
-            const res = await fetch(`/api/check-email?email=${value}`);
-            const { available } = await res.json();
-            return available ? true : 'Email already registered';
-        }
+        label: 'Email Address'
     },
     password: {
         type: 'password',
@@ -1276,15 +1275,18 @@ const blueprint = {
     username: {
         type: 'string',
         required: true,
-        minLength: 3,       // Client-side
-        validate: async (value) => {
-            // Server-side check
-            const res = await fetch(`/api/check-username?name=${value}`);
-            const { available } = await res.json();
-            return available ? true : 'Username taken';
-        }
+        minLength: 3        // Client-side
     }
 };
+
+const form = F.create(blueprint, {}, {
+    onSubmit: async (data, form) => {
+        // Server-side check (validators are synchronous, so it runs on submit)
+        const res = await fetch(`/api/check-username?name=${encodeURIComponent(data.username)}`);
+        const { available } = await res.json();
+        if (!available) form.setFieldError('username', 'Username taken');
+    }
+});
 ```
 
 ### 5. Error Handling
@@ -1356,8 +1358,8 @@ const blueprint = {
 | `max` | number | Maximum value (numbers) | `100`, `120` |
 | `minLength` | number | Minimum length (strings) | `3`, `8` |
 | `maxLength` | number | Maximum length (strings) | `50`, `255` |
-| `pattern` | RegExp | Validation pattern | `/^[A-Z]/` |
-| `validate` | function | Custom validator | `(val) => true` |
+| `pattern` | RegExp \| string | Validation pattern | `/^[A-Z]/`, `'^[A-Z]'` |
+| `validate` | function | Custom validator (synchronous): `false` or a string fails | `(val) => true` |
 | `label` | string | Display label | `'Full Name'` |
 | `placeholder` | string | Input placeholder | `'Enter your name'` |
 | `help` | string | Help text | `'Your legal name'` |
