@@ -1,3 +1,14 @@
+### v1.15.1 - Reactive security and binding fixes (2026-12-19)
+
+🔒 **domma-reactive 1.3.4**
+
+*   Security: data shown through a `{{> partial}}` or `{{{triple}}}` is no longer read again as template, so it cannot emit another field unescaped. Plain paths refuse `__proto__`, `constructor` and `prototype`.
+*   Number inputs bound with `data-model` keep decimals such as `1.05`.
+*   An effect that writes what it reads stops after 100 flushes with a warning instead of freezing the page.
+*   `{{x}}` inside `<textarea>`, `<option>` and after a bare `<` now updates. Entities such as `&eacute;` in bound attributes stay decoded.
+*   `data-bind-class` accepts an object or an array. `computed(fn, {onNotify})` now fires, so a model's `onChange` runs once per changed flush.
+*   See the [domma-reactive 1.3.4 notes](https://github.com/pinpointzero73/domma-reactive/blob/v1.3.4/CHANGELOG.md).
+
 ### v1.15.0 - Cards, navigation, loading and date controls (2026-12-17)
 
 - Add optional panel actions, height controls and keyboard-friendly reordering. Respect saved expanded states.
