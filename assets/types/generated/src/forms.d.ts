@@ -425,7 +425,7 @@ export class Forma {
     _events: AbortController | undefined;
     _pressingAction: boolean | undefined;
     _repeats: any;
-    _cards: {} | undefined;
+    _cards: any;
     _conditional: string[] | undefined;
     /** @private */
     private _group;
@@ -476,7 +476,7 @@ export class Forma {
     private _initInputExtras;
     /** @private */
     private _destroyInputExtras;
-    _inputGroups: {} | undefined;
+    _inputGroups: any;
     /**
      * Put every field back to the value the form started with (its data, else the schema
      * default): the model, the native inputs, and the slider / dropzone / chooser controls.
@@ -503,7 +503,7 @@ export class Forma {
      * @private
      */
     private _initChooserFields;
-    _choosers: {} | undefined;
+    _choosers: any;
     /**
      * Initialise any signature fields inside a rendered form.
      * @param {HTMLElement} formElement

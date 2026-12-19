@@ -104,9 +104,9 @@ export type FormConfig = Omit<import("./forms.js").FormFieldConfig, "labels"> & 
  */
 export type FieldDefinition = {
     /**
-     * - Field data type (date fields store 'string', datetime 'datetime-local')
+     * - Field data type
      */
-    type: FieldType | "datetime-local" | (string & {});
+    type: FieldType | (string & {});
     /**
      * - Field name (getFields() / templates; not present in blueprints)
      */

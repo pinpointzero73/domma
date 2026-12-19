@@ -11,12 +11,12 @@
  * @property {'string'|'number'|'boolean'|'array'|'object'|'date'|'any'|(string & {})} [type] Checked with
  *   `M.types[type]` when the value is not empty; a type with no validator (e.g. a form's `email`) is not checked
  * @property {any} [default] Initial value when the data gives none (otherwise `null`)
- * @property {boolean} [required] `null`, `undefined` and `''` fail
+ * @property {boolean} [required] `null`, `undefined`, blank text and `[]` fail
  * @property {number} [min] Minimum, for a number value
  * @property {number} [max] Maximum, for a number value
  * @property {number} [minLength] Minimum length, for a string value
  * @property {number} [maxLength] Maximum length, for a string value
- * @property {RegExp} [pattern] Pattern a string value must match
+ * @property {RegExp|string} [pattern] Pattern a string value must match
  * @property {(value: any) => boolean|string|void} [validate] Custom check: `false` fails, a string fails with
  *   that message, anything else passes
  */
@@ -140,7 +140,7 @@
 /**
  * @typedef {object} TypeValidators
  * @property {TypeValidator} string
- * @property {TypeValidator} number Not NaN
+ * @property {TypeValidator} number A finite number (not NaN or Infinity)
  * @property {TypeValidator} boolean
  * @property {TypeValidator} array
  * @property {TypeValidator} object A non-null, non-array object
@@ -326,13 +326,12 @@ export class Model {
      */
     private _removeBinding;
     /**
-     * Reset every field to its initial value
+     * Reset every field to its initial value. Not validated: the values a model
+     * started with (an empty required field, say) are always restored.
      * @param {boolean} [clearStorage=false] Also clear the persisted copy
      * @returns {this}
      */
     reset(clearStorage?: boolean): this;
-    /** Restore even initially empty required fields in an unfinished form. @private */
-    private _restoreInitial;
     /**
      * Destroy model and clean up: drops every listener, binding and observable
      * @param {boolean} [clearStorage=false] Also clear the persisted copy
@@ -747,7 +746,7 @@ export type FieldDefinition = {
      */
     default?: any;
     /**
-     * `null`, `undefined` and `''` fail
+     * `null`, `undefined`, blank text and `[]` fail
      */
     required?: boolean | undefined;
     /**
@@ -769,7 +768,7 @@ export type FieldDefinition = {
     /**
      * Pattern a string value must match
      */
-    pattern?: RegExp | undefined;
+    pattern?: string | RegExp | undefined;
     /**
      * Custom check: `false` fails, a string fails with
      * that message, anything else passes
@@ -947,7 +946,7 @@ export type Store = {
 export type TypeValidators = {
     string: TypeValidator;
     /**
-     * Not NaN
+     * A finite number (not NaN or Infinity)
      */
     number: TypeValidator;
     boolean: TypeValidator;
