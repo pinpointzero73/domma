@@ -542,3 +542,74 @@ describe('Domma.models - Models Module Tests', () => {
     warn.mockRestore();
   });
 });
+
+describe('Blueprint validation in models', () => {
+  const M = Domma.models;
+
+  it('reads a null limit as no limit', () => {
+    const m = M.create({n: {type: 'number', min: null, max: null}, s: {type: 'string', minLength: null, maxLength: null}});
+    m.set('n', 5).set('s', 'hi');
+    expect(m.validate().valid).toBe(true);
+  });
+
+  it('accepts a string pattern and keeps a global RegExp stable', () => {
+    const text = M.create({code: {type: 'string', pattern: '^[A-Z]+$'}}, {code: 'ABC'});
+    expect(text.validate().valid).toBe(true);
+    expect(() => text.set('code', 'abc')).toThrow(/pattern/);
+
+    const global = M.create({c: {type: 'string', pattern: /^\d+$/g}}, {c: '123'});
+    expect([1, 2, 3].map(() => global.validate().valid)).toEqual([true, true, true]);
+  });
+
+  it('fails an invalid pattern string with a clear error instead of throwing', () => {
+    const m = M.create({code: {type: 'string', pattern: '['}}, {code: 'x'});
+    expect(m.validate()).toEqual({valid: false, errors: [{field: 'code', error: 'Invalid pattern'}]});
+  });
+
+  it('treats blank text and an empty array as missing for required', () => {
+    expect(M.create({n: {type: 'string', required: true}}, {n: '   '}).validate().valid).toBe(false);
+    expect(M.create({t: {type: 'array', required: true}}, {t: []}).validate().valid).toBe(false);
+    expect(M.create({t: {type: 'array'}}, {t: []}).validate().valid).toBe(true);
+  });
+
+  it('refuses a fraction for an integer and Infinity or NaN for a number', () => {
+    expect(M.create({q: {type: 'integer'}}, {q: 1.5}).validate().valid).toBe(false);
+    expect(M.create({q: {type: 'integer'}}, {q: 2}).validate().valid).toBe(true);
+    expect(M.create({n: {type: 'number'}}, {n: Infinity}).validate().valid).toBe(false);
+    expect(M.create({n: {type: 'number'}}, {n: NaN}).validate().valid).toBe(false);
+  });
+
+  it('reset() restores an empty required field without throwing', () => {
+    const m = M.create({name: {type: 'string', required: true}, age: {type: 'number'}});
+    m.set('name', 'Bob').set('age', 3);
+    expect(() => m.reset()).not.toThrow();
+    expect(m.toJSON()).toEqual({name: null, age: null});
+  });
+
+  it('gives each model its own copy of an array default', () => {
+    const blueprint = {tags: {type: 'array', default: []}};
+    const a = M.create(blueprint), b = M.create(blueprint);
+    a.get('tags').push('x');
+    expect(b.get('tags')).toEqual([]);
+    expect(blueprint.tags.default).toEqual([]);
+    a.reset();
+    expect(a.get('tags')).toEqual([]);
+  });
+
+  it('handles fields named after Object.prototype members', () => {
+    const m = M.create({constructor: {type: 'string'}, valueOf: {type: 'string', default: 'v'}});
+    expect(m.toJSON()).toEqual({constructor: null, valueOf: 'v'});
+    // An unknown field with such a name is not validated against Object.prototype
+    expect(() => m.set('toString', 5)).not.toThrow();
+  });
+
+  it('set() takes own keys only and never a __proto__ key', () => {
+    const m = M.create({name: {type: 'string'}});
+    m.set(JSON.parse('{"name":"x","__proto__":{"isAdmin":true}}'));
+    m.set(Object.create({inherited: 1}));
+    const json = m.toJSON();
+    expect(json).toEqual({name: 'x'});
+    expect(json.isAdmin).toBeUndefined();
+    expect(Object.getPrototypeOf(json)).toBe(Object.prototype);
+  });
+});

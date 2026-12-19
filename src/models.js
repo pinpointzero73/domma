@@ -52,12 +52,12 @@ const isEqual = (a, b) => utils.isEqual(a, b);
  * @property {'string'|'number'|'boolean'|'array'|'object'|'date'|'any'|(string & {})} [type] Checked with
  *   `M.types[type]` when the value is not empty; a type with no validator (e.g. a form's `email`) is not checked
  * @property {any} [default] Initial value when the data gives none (otherwise `null`)
- * @property {boolean} [required] `null`, `undefined` and `''` fail
+ * @property {boolean} [required] `null`, `undefined`, blank text and `[]` fail
  * @property {number} [min] Minimum, for a number value
  * @property {number} [max] Maximum, for a number value
  * @property {number} [minLength] Minimum length, for a string value
  * @property {number} [maxLength] Maximum length, for a string value
- * @property {RegExp} [pattern] Pattern a string value must match
+ * @property {RegExp|string} [pattern] Pattern a string value must match
  * @property {(value: any) => boolean|string|void} [validate] Custom check: `false` fails, a string fails with
  *   that message, anything else passes
  */
@@ -202,7 +202,7 @@ const isEqual = (a, b) => utils.isEqual(a, b);
 /**
  * @typedef {object} TypeValidators
  * @property {TypeValidator} string
- * @property {TypeValidator} number Not NaN
+ * @property {TypeValidator} number A finite number (not NaN or Infinity)
  * @property {TypeValidator} boolean
  * @property {TypeValidator} array
  * @property {TypeValidator} object A non-null, non-array object
@@ -266,11 +266,16 @@ export class Model {
 
         // Initialise with defaults and provided data
         for (const field in schema) {
+            // A field called __proto__ would replace the prototype of every snapshot
+            if (field === '__proto__') continue;
             const fieldDef = schema[field];
-            const defaultVal = fieldDef.default !== undefined ? fieldDef.default : null;
-            const initial = data[field] !== undefined ? data[field] : defaultVal;
+            // Cloned: an array or object default belongs to this model alone
+            const defaultVal = fieldDef.default !== undefined ? utils.cloneDeep(fieldDef.default) : null;
+            // A field named after an Object.prototype member (valueOf, constructor) must be the data's own
+            const given = Object.hasOwn(data, field) || !(field in Object.prototype) ? data[field] : undefined;
+            const initial = given !== undefined ? given : defaultVal;
             this._fields.set(field, observable(initial, {equals: isEqual}));
-            this._initialData[field] = initial;
+            this._initialData[field] = utils.cloneDeep(initial);
         }
 
         // Load from storage if persist key provided (overrides initial data)
@@ -416,8 +421,8 @@ export class Model {
      */
     set(field, value) {
         if (typeof field === 'object') {
-            // Batch set
-            for (const key in field) {
+            // Batch set (own keys only)
+            for (const key of Object.keys(field)) {
                 this._setField(key, field[key]);
             }
         } else {
@@ -432,6 +437,7 @@ export class Model {
      * @private
      */
     _setField(field, value, restoring = false) {
+        if (field === '__proto__') return;
         const obs = this._field(field);
         // Captured before the write: the observable holds only the new value
         // afterwards, and oldValue drives both change detection and the
@@ -439,7 +445,7 @@ export class Model {
         const oldValue = obs.peek();
 
         // Validate if schema exists for field
-        if (!restoring && this._schema[field]) {
+        if (!restoring && Object.hasOwn(this._schema, field)) {
             const validation = this._validateField(field, value);
             if (!validation.valid) {
                 throw new Error(`Validation failed for ${field}: ${validation.error}`);
@@ -483,7 +489,10 @@ export class Model {
         // validator already skips empties, which is why the two disagreed.
         const isEmpty = value === null || value === undefined || value === '';
 
-        if (def.required && isEmpty) {
+        const isBlank = isEmpty || (typeof value === 'string' && !value.trim()) ||
+            (Array.isArray(value) && value.length === 0);
+
+        if (def.required && isBlank) {
             return {valid: false, error: 'Required field is empty'};
         }
 
@@ -492,26 +501,40 @@ export class Model {
             if (typeCheck && !typeCheck(value)) {
                 return {valid: false, error: `Expected type ${def.type}`};
             }
+            // Only a number is checked: text from a form control is not coerced here
+            if (def.type === 'integer' && typeof value === 'number' && !Number.isInteger(value)) {
+                return {valid: false, error: 'Expected a whole number'};
+            }
         }
 
-        if (def.min !== undefined && typeof value === 'number' && value < def.min) {
+        if (def.min != null && typeof value === 'number' && value < def.min) {
             return {valid: false, error: `Value must be at least ${def.min}`};
         }
 
-        if (def.max !== undefined && typeof value === 'number' && value > def.max) {
+        if (def.max != null && typeof value === 'number' && value > def.max) {
             return {valid: false, error: `Value must be at most ${def.max}`};
         }
 
-        if (def.minLength !== undefined && typeof value === 'string' && value.length < def.minLength) {
+        if (def.minLength != null && typeof value === 'string' && value.length < def.minLength) {
             return {valid: false, error: `Length must be at least ${def.minLength}`};
         }
 
-        if (def.maxLength !== undefined && typeof value === 'string' && value.length > def.maxLength) {
+        if (def.maxLength != null && typeof value === 'string' && value.length > def.maxLength) {
             return {valid: false, error: `Length must be at most ${def.maxLength}`};
         }
 
-        if (def.pattern && typeof value === 'string' && !def.pattern.test(value)) {
-            return {valid: false, error: 'Value does not match pattern'};
+        if (def.pattern && typeof value === 'string') {
+            // A string (what JSON stores) or a RegExp. Built fresh without g / y,
+            // whose lastIndex would make every other test of the same value fail.
+            let pattern;
+            try {
+                pattern = new RegExp(def.pattern.source ?? def.pattern, (def.pattern.flags || '').replace(/[gy]/g, ''));
+            } catch (e) {
+                return {valid: false, error: 'Invalid pattern'};
+            }
+            if (!pattern.test(value)) {
+                return {valid: false, error: 'Value does not match pattern'};
+            }
         }
 
         if (def.validate && typeof def.validate === 'function') {
@@ -678,13 +701,14 @@ export class Model {
     }
 
     /**
-     * Reset every field to its initial value
+     * Reset every field to its initial value. Not validated: the values a model
+     * started with (an empty required field, say) are always restored.
      * @param {boolean} [clearStorage=false] Also clear the persisted copy
      * @returns {this}
      */
     reset(clearStorage = false) {
         for (const field in this._initialData) {
-            this.set(field, utils.cloneDeep(this._initialData[field]));
+            this._setField(field, utils.cloneDeep(this._initialData[field]), true);
         }
 
         if (clearStorage && this._persistKey) {
@@ -692,13 +716,6 @@ export class Model {
         }
 
         return this;
-    }
-
-    /** Restore even initially empty required fields in an unfinished form. @private */
-    _restoreInitial() {
-        for (const [field, value] of Object.entries(this._initialData)) {
-            this._setField(field, utils.cloneDeep(value), true);
-        }
     }
 
     /**
@@ -795,7 +812,7 @@ export class Model {
             if (stored && typeof stored === 'object') {
                 // Merge stored data with current (stored takes precedence)
                 for (const field in stored) {
-                    if (this._schema[field] !== undefined) {
+                    if (field !== '__proto__' && Object.hasOwn(this._schema, field)) {
                         this._field(field).value = stored[field];
                     }
                 }
@@ -1376,7 +1393,7 @@ export const models = {
     /** @type {TypeValidators} */
     types: {
         string: (val) => typeof val === 'string',
-        number: (val) => typeof val === 'number' && !Number.isNaN(val),
+        number: (val) => Number.isFinite(val),
         boolean: (val) => typeof val === 'boolean',
         array: (val) => Array.isArray(val),
         object: (val) => val !== null && typeof val === 'object' && !Array.isArray(val),

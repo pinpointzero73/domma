@@ -104,6 +104,19 @@ describe('Domma.tables - Tables Module', () => {
     expect(csv).toContain('"1","Alice"'); // Quoted values
   });
 
+  it('toCSV() should stop a spreadsheet running a cell as a formula', () => {
+    const table = Domma.tables.create('#table-container', {
+      data: [{id: -5, name: '=HYPERLINK("http://x","y")'}, {id: 2, name: '@SUM(A1)'}, {id: 3, name: 'Al-Amin'}],
+      columns: [{key: 'id', title: 'ID'}, {key: 'name', title: '+Name'}],
+    });
+    expect(table.toCSV().split('\n')).toEqual([
+      `"ID","'+Name"`,
+      `"-5","'=HYPERLINK(""http://x"",""y"")"`,
+      `"2","'@SUM(A1)"`,
+      `"3","Al-Amin"`
+    ]);
+  });
+
   it('pageInfo() should return correct pagination info', () => {
     const tableData = Array.from({length: 6}, (_, i) => ({id: i + 1}));
     const table = Domma.tables.create('#table-container', {

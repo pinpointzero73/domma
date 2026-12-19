@@ -340,10 +340,7 @@ export class Forma {
       // Cross-field rules need the complete live form. The model calls validators
       // with one argument, so run those rules in Forma only.
       const fields = Object.fromEntries(Object.entries(schema).map(([name, def]) =>
-        [name, def?.validate?.length > 1 || def?.pattern?.global || def?.pattern?.sticky
-          ? {...def, validate: def.validate?.length > 1 ? undefined : def.validate,
-            pattern: def.pattern && new RegExp(def.pattern.source, def.pattern.flags.replace(/[gy]/g,''))}
-          : def]));
+        [name, def?.validate?.length > 1 ? {...def, validate: undefined} : def]));
       this.model = this.models.create(fields, data, {
         persist: options.persist,
         autoSave: options.autoSave
@@ -512,15 +509,15 @@ export class Forma {
     const formConfig = fieldDef.formConfig || {};
     const type = fieldDef.type || 'string';
     const label = fieldDef.label || this.utils.capitalize(fieldName);
-    const value = this.model?.get(fieldName) ?? this.data[fieldName] ?? fieldDef.default ?? '';
+    const value = this.model?.get(fieldName) ?? (Object.hasOwn(this.data, fieldName) ? this.data[fieldName] : null) ?? fieldDef.default ?? '';
     const required = fieldDef.required || false;
-    const disabled = formConfig.disabled || fieldDef.readonly || false;
+    const disabled = formConfig.disabled || fieldDef.disabled || fieldDef.readonly || false;
     const floating = showLabels && labelPosition === 'floating' &&
       ['string','text','email','password','number','integer','float','tel','url','textarea'].includes(type) &&
       !formConfig.prefix && !formConfig.suffix && !formConfig.hint;
-    const placeholder = formConfig.placeholder || (floating ? ' ' : '');
+    const placeholder = formConfig.placeholder || fieldDef.placeholder || (floating ? ' ' : '');
     const hint = formConfig.hint || '';
-    const helperText = formConfig.helperText || '';
+    const helperText = formConfig.helperText || fieldDef.help || '';
     const tooltip = formConfig.tooltip || '';
 
     // Handle column spanning for grid layouts
@@ -614,9 +611,9 @@ export class Forma {
       ...(required && {required: true}),
       ...(disabled && {disabled: true}),
       ...(placeholder && {placeholder}),
-      ...(fieldDef.min !== undefined && {min: fieldDef.min}),
-      ...(fieldDef.max !== undefined && {max: fieldDef.max}),
-      ...((fieldDef.step ?? formConfig.step) !== undefined && {step: fieldDef.step ?? formConfig.step}),
+      ...(fieldDef.min != null && {min: fieldDef.min}),
+      ...(fieldDef.max != null && {max: fieldDef.max}),
+      ...((fieldDef.step ?? formConfig.step) != null && {step: fieldDef.step ?? formConfig.step}),
       ...(fieldDef.pattern && {pattern: fieldDef.pattern.source ?? fieldDef.pattern}),
       ...(fieldDef.maxLength != null && {maxlength:fieldDef.maxLength}),
       ...(fieldDef.minLength != null && {minlength:fieldDef.minLength}),
@@ -826,14 +823,15 @@ export class Forma {
     const options = fieldDef.options || [];
     // Option values and labels are text: they often come from stored data
     const esc = (v) => this.utils.escapeHtml(v);
-    const selectedValues = Array.isArray(currentValue) ? currentValue : [currentValue];
+    // Compared as text: a re-render reads the value back from the DOM as a string
+    const selectedValues = (Array.isArray(currentValue) ? currentValue : [currentValue]).filter(v => v != null).map(String);
 
     for (const option of options) {
       if (typeof option === 'string') {
-        const selected = selectedValues.includes(option) ? 'selected' : '';
+        const selected = selectedValues.includes(String(option)) ? 'selected' : '';
         html += `<option value="${esc(option)}" ${selected}>${esc(this.utils.capitalize(option))}</option>`;
       } else if (option && typeof option === 'object') {
-        const selected = selectedValues.includes(option.value) ? 'selected' : '';
+        const selected = selectedValues.includes(String(option.value)) ? 'selected' : '';
         html += `<option value="${esc(option.value)}" ${option.disabled ? 'disabled' : ''} ${selected}>${esc(option.label ?? option.value)}</option>`;
       }
     }
@@ -863,7 +861,7 @@ export class Forma {
       const label = typeof option === 'string' ? this.utils.capitalize(option)
         : typeof option === 'object' ? (option.label ?? option.value) : option;
       const id = `${attrs.id}-${value}`;
-      const checked = value === currentValue ? 'checked' : '';
+      const checked = currentValue != null && String(value) === String(currentValue) ? 'checked' : '';
 
       // The whole option is the <label>, so the hit area is the tile rather
       // than a 16px native control. `form-check-input` is Domma's own custom
@@ -896,7 +894,7 @@ export class Forma {
       const label = typeof option === 'string' ? this.utils.capitalize(option)
         : typeof option === 'object' ? (option.label ?? option.value) : option;
       const id = `${attrs.id}-${value}`;
-      const checked = values.includes(value) ? 'checked' : '';
+      const checked = values.map(String).includes(String(value)) ? 'checked' : '';
 
       html += `
                 <label class="domma-checkbox-option" for="${esc(id)}">
@@ -1016,7 +1014,7 @@ export class Forma {
       const name = box.querySelector('input').name;
       this._repeats[name] = repeatText(box, this._initialValue(name), signal);
     }
-    this._cards = {};
+    this._cards = Object.create(null);
     for (const select of formElement.querySelectorAll('select[data-card-field]')) {
       const def = this.schema[select.name];
       if (def.options?.length) this._cards[select.name] = cardField(select, def, elements);
@@ -1110,6 +1108,8 @@ export class Forma {
     if (this.model) {
       try { this.model.set(fieldName, value); }
       catch (err) {
+        // Keep the refused value all the same, so getData() is what the form shows
+        this.model._setField?.(fieldName, value, true);
         if (!this._pressingAction && this.options.validationMode === 'change') this.setFieldError(fieldName, err.message);
       }
     } else this.data[fieldName] = value;
@@ -1137,10 +1137,10 @@ export class Forma {
         'orientation', 'rtl', 'names', 'ariaLabels', 'className'];
       const opts = {};
       for (const k of pick) if (fc[k] !== undefined) opts[k] = fc[k];
-      if (def.min !== undefined) opts.min = def.min;
-      if (def.max !== undefined) opts.max = def.max;
+      if (def.min != null) opts.min = def.min;
+      if (def.max != null) opts.max = def.max;
       const step = def.step ?? fc.step;
-      if (step !== undefined) opts.step = step;
+      if (step != null) opts.step = step;
       const value = this._initialValue(fieldName);
       if (value !== undefined && value !== null && value !== '') opts.value = value;
       if (def.label) opts.ariaLabel = def.label;
@@ -1173,7 +1173,7 @@ export class Forma {
         'retry', 'labels', 'list', 'className'];
       const opts = {name: fieldName};
       for (const k of pick) if (fc[k] !== undefined) opts[k] = fc[k];
-      if (fc.disabled || def.readonly) opts.disabled = true;
+      if (fc.disabled || def.disabled || def.readonly) opts.disabled = true;
       opts.onChange = (files) => {
         this._storeFieldValue(fieldName, files);
         if (files.length) this.clearFieldError(fieldName);
@@ -1186,7 +1186,7 @@ export class Forma {
   /** @private */
   _destroyFieldControls(key) {
     Object.values(this[key] || {}).forEach((c) => c.destroy());
-    this[key] = {};
+    this[key] = Object.create(null);
   }
 
   /**
@@ -1211,7 +1211,7 @@ export class Forma {
   /** @private */
   _destroyInputExtras() {
     Object.values(this._inputGroups || {}).forEach((g) => g.destroy());
-    this._inputGroups = {};
+    this._inputGroups = Object.create(null);
   }
 
   /**
@@ -1231,8 +1231,7 @@ export class Forma {
 
   /** @private */
   _restoreControls() {
-    if (this.model?._restoreInitial) this.model._restoreInitial();
-    else if (this.model) this.model.reset();
+    if (this.model) this.model.reset();
     else this.data = {...this._startData};
     for (const [name, slider] of Object.entries(this._sliders || {})) {
       const v = this._initialValue(name);
@@ -1285,7 +1284,7 @@ export class Forma {
    * @private
    */
   _initChooserFields(formElement) {
-    if (!this._choosers) this._choosers = {};
+    if (!this._choosers) this._choosers = Object.create(null);
     const fields = formElement.querySelectorAll('[data-chooser-field]');
     if (!fields.length) return;
 
@@ -1318,7 +1317,7 @@ export class Forma {
 
     sigContainers.forEach(container => {
       const fieldName = container.dataset.signatureField;
-      this._signatures ||= {};
+      this._signatures ||= Object.create(null);
       this._signatures[fieldName] = window.Domma.elements.signature(container, {
         name: fieldName,
         onChange: (base64) => {
@@ -1577,7 +1576,8 @@ export class Forma {
     const isEmpty = value == null || value === '' || (Array.isArray(value) && value.length === 0);
 
     // Required check
-    if (fieldDef.required && (isEmpty || (fieldDef.type === 'checkbox' && value === false))) {
+    if (fieldDef.required && (isEmpty || (typeof value === 'string' && !value.trim()) ||
+        (['checkbox', 'boolean'].includes(fieldDef.type) && value === false))) {
       return {valid: false, error: `${fieldDef.label || fieldName} is required`};
     }
 
@@ -1606,11 +1606,11 @@ export class Forma {
         return {valid: false, error: 'Please enter a valid number'};
       }
 
-      if (fieldDef.min !== undefined && num < fieldDef.min) {
+      if (fieldDef.min != null && num < fieldDef.min) {
         return {valid: false, error: `Value must be at least ${fieldDef.min}`};
       }
 
-      if (fieldDef.max !== undefined && num > fieldDef.max) {
+      if (fieldDef.max != null && num > fieldDef.max) {
         return {valid: false, error: `Value must be no more than ${fieldDef.max}`};
       }
     }
@@ -1640,7 +1640,8 @@ export class Forma {
         // Get current form data for cross-field validation
         const currentFormData = this.getSubmitData();
         const result = fieldDef.validate(value, currentFormData);
-        if (result !== true) {
+        // The model's rule: false fails, a string fails with that message, anything else passes
+        if (result === false || typeof result === 'string') {
           return {valid: false, error: result || 'Validation failed'};
         }
       } catch (error) {
@@ -1863,6 +1864,24 @@ export const forms = {
 
           if (!isValid) {
             return; // Stay on current step if validation fails
+          }
+
+          // nextStep() and goToStep() move on without validating, so check every
+          // other step against what was collected and show the first that fails.
+          const invalidStep = steps.findIndex((step, index) => {
+            if (index === currentStep) return false;
+            const fields = Object.fromEntries(Object.entries(step.fields).filter(([, def]) =>
+              !def.formConfig?.visibleWhen || def.formConfig.visibleWhen(stepData)));
+            return !new Forma(fields, stepData).validate();
+          });
+          if (invalidStep !== -1) {
+            if (wizardOptions.onStepChange) {
+              wizardOptions.onStepChange(invalidStep, stepData);
+            }
+            currentStep = invalidStep;
+            updateWizard();
+            validateStep(wizardElement.querySelector('form'));
+            return;
           }
 
           // Call onSubmit callback
@@ -2207,20 +2226,16 @@ export const forms = {
           addBtn.addEventListener('click', () => this.create());
         }
 
-        // Edit buttons (event delegation)
-        document.addEventListener('click', (e) => {
-          if (e.target.matches('.crud-edit-btn')) {
-            const id = e.target.getAttribute('data-id');
-            this.edit(id);
-          }
-        });
-
-        // Delete buttons (event delegation)
-        document.addEventListener('click', (e) => {
-          if (e.target.matches('.crud-delete-btn')) {
-            const id = e.target.getAttribute('data-id');
-            this.delete(id);
-          }
+        // Edit and delete buttons: delegated on this instance's own table, so two
+        // cruds on a page do not answer each other's clicks. closest() takes a
+        // click on the icon inside the button.
+        const root = typeof tableSelector === 'string' ? document.querySelector(tableSelector) : tableSelector;
+        root?.addEventListener('click', (e) => {
+          const btn = e.target.closest('.crud-edit-btn, .crud-delete-btn');
+          if (!btn || !root.contains(btn)) return;
+          const id = btn.getAttribute('data-id');
+          if (btn.matches('.crud-edit-btn')) this.edit(id);
+          else this.delete(id);
         });
 
         // Refresh button

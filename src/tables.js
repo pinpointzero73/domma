@@ -1526,19 +1526,24 @@ export class TableInstance {
     toCSV(options = {}) {
         const {columns = this.getVisibleColumns(), includeHeaders = true} = options;
         const rows = [];
+        // Text a spreadsheet would run as a formula gets a leading quote. Numbers are left alone.
+        const cell = (val) => {
+            const text = typeof val === 'string' && /^[=+\-@\t\r]/.test(val) ? "'" + val : String(val);
+            return `"${text.replace(/"/g, '""')}"`;
+        };
 
         // Use selected rows if any, otherwise use filtered data
         const data = this._getExportData(options.scope);
 
         if (includeHeaders) {
-            rows.push(columns.map(c => `"${String(c.title ?? '').replace(/"/g, '""')}"`).join(','));
+            rows.push(columns.map(c => cell(c.title ?? '')).join(','));
         }
 
         for (const row of data) {
             const values = columns.map(c => {
                 const val = row[c.key];
                 if (val == null) return '""';
-                return `"${String(val).replace(/"/g, '""')}"`;
+                return cell(val);
             });
             rows.push(values.join(','));
         }

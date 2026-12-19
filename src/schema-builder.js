@@ -59,7 +59,7 @@ import {escapeHtml} from './escape.js';
 /**
  * One field as the builder holds it. `getFields()` entries carry `name`; in a blueprint the name is the key.
  * @typedef {object} FieldDefinition
- * @property {FieldType|'datetime-local'|(string & {})} type - Field data type (date fields store 'string', datetime 'datetime-local')
+ * @property {FieldType|(string & {})} type - Field data type
  * @property {string} [name] - Field name (getFields() / templates; not present in blueprints)
  * @property {boolean} [required] - Is field required?
  * @property {any} [default] - Default value
@@ -265,32 +265,14 @@ const FIELD_TYPE_REGISTRY = {
         icon: 'calendar',
         category: 'datetime',
         description: 'Date picker',
-        defaults: {
-            type: 'string',
-            required: false,
-            default: '',
-            label: '',
-            help: '',
-            validate: (val) => {
-                // Accept empty values for optional fields
-                if (!val || val === '') return true;
-                // Accept Date objects
-                if (val instanceof Date && !isNaN(val.getTime())) return true;
-                // Accept valid date strings (YYYY-MM-DD format from date input)
-                if (typeof val === 'string') {
-                    const parsed = new Date(val);
-                    if (!isNaN(parsed.getTime())) return true;
-                }
-                return 'Invalid date format';
-            }
-        }
+        defaults: { type: 'date', required: false, default: '', label: '', help: '' }
     },
     datetime: {
         name: 'Date & Time',
         icon: 'calendar',
         category: 'datetime',
         description: 'Date and time picker',
-        defaults: { type: 'datetime-local', required: false, default: '', label: '', help: '' }
+        defaults: { type: 'datetime', required: false, default: '', label: '', help: '' }
     },
     time: {
         name: 'Time',
@@ -626,9 +608,9 @@ class SchemaBuilder extends Component {
             html += `
                 <div class="sb-field-card ${isSelected ? 'sb-selected' : ''}" draggable="true" data-index="${index}">
                     <div class="sb-field-header">
-                        <span data-icon="${typeInfo.icon}"></span>
+                        <span data-icon="${this._escapeHtml(typeInfo.icon)}"></span>
                         <span class="sb-field-name">${this._escapeHtml(field.name || 'field' + index)}</span>
-                        <span class="sb-field-type">[${typeInfo.name}]</span>
+                        <span class="sb-field-type">[${this._escapeHtml(typeInfo.name)}]</span>
                     </div>
                     <div class="sb-field-meta">
                         ${field.required ? '<span class="sb-badge sb-badge-required">Required</span>' : ''}
@@ -719,10 +701,6 @@ class SchemaBuilder extends Component {
 
         this._refs.editor.innerHTML = html;
 
-        // Attach options editor events if applicable
-        if (['select', 'multiselect', 'radio', 'checkbox-group'].includes(field.type)) {
-            this._attachOptionsEditor();
-        }
     }
 
     _renderFieldSpecificProperties(field) {
@@ -735,11 +713,11 @@ class SchemaBuilder extends Component {
                     <h4>Validation</h4>
                     <div class="sb-editor-field">
                         <label>Min Length</label>
-                        <input type="number" class="form-input" data-prop="minLength" value="${field.minLength || ''}" min="0" />
+                        <input type="number" class="form-input" data-prop="minLength" value="${this._escapeHtml(field.minLength || '')}" min="0" />
                     </div>
                     <div class="sb-editor-field">
                         <label>Max Length</label>
-                        <input type="number" class="form-input" data-prop="maxLength" value="${field.maxLength || ''}" min="0" />
+                        <input type="number" class="form-input" data-prop="maxLength" value="${this._escapeHtml(field.maxLength || '')}" min="0" />
                     </div>
                     <div class="sb-editor-field">
                         <label>Pattern (Regex)</label>
@@ -756,15 +734,15 @@ class SchemaBuilder extends Component {
                     <h4>Validation</h4>
                     <div class="sb-editor-field">
                         <label>Min Value</label>
-                        <input type="number" class="form-input" data-prop="min" value="${field.min !== undefined ? field.min : ''}" />
+                        <input type="number" class="form-input" data-prop="min" value="${this._escapeHtml(field.min)}" />
                     </div>
                     <div class="sb-editor-field">
                         <label>Max Value</label>
-                        <input type="number" class="form-input" data-prop="max" value="${field.max !== undefined ? field.max : ''}" />
+                        <input type="number" class="form-input" data-prop="max" value="${this._escapeHtml(field.max)}" />
                     </div>
                     <div class="sb-editor-field">
                         <label>Step</label>
-                        <input type="number" class="form-input" data-prop="step" value="${field.step || ''}" min="0" step="0.01" />
+                        <input type="number" class="form-input" data-prop="step" value="${this._escapeHtml(field.step || '')}" min="0" step="0.01" />
                     </div>
                 </div>
             `;
@@ -772,16 +750,17 @@ class SchemaBuilder extends Component {
 
         // Date/Time validation
         if (['date', 'datetime', 'time'].includes(field.type)) {
+            const dateInput = field.type === 'datetime' ? 'datetime-local' : field.type;
             html += `
                 <div class="sb-editor-section">
                     <h4>Validation</h4>
                     <div class="sb-editor-field">
                         <label>Min ${field.type === 'time' ? 'Time' : 'Date'}</label>
-                        <input type="${field.type}" class="form-input" data-prop="min" value="${field.min || ''}" />
+                        <input type="${dateInput}" class="form-input" data-prop="min" value="${this._escapeHtml(field.min || '')}" />
                     </div>
                     <div class="sb-editor-field">
                         <label>Max ${field.type === 'time' ? 'Time' : 'Date'}</label>
-                        <input type="${field.type}" class="form-input" data-prop="max" value="${field.max || ''}" />
+                        <input type="${dateInput}" class="form-input" data-prop="max" value="${this._escapeHtml(field.max || '')}" />
                     </div>
                 </div>
             `;
@@ -814,8 +793,8 @@ class SchemaBuilder extends Component {
                             ${options.map((opt, i) => `
                                 <div class="sb-option-item" data-option-index="${i}">
                                     <div class="sb-option-inputs">
-                                        <input type="text" class="form-input sb-option-value" placeholder="value" value="${this._escapeHtml(opt.value || '')}" data-option-part="value" />
-                                        <input type="text" class="form-input sb-option-label" placeholder="Label" value="${this._escapeHtml(opt.label || '')}" data-option-part="label" />
+                                        <input type="text" class="form-input sb-option-value" placeholder="value" value="${this._escapeHtml((typeof opt === 'string' ? opt : opt.value) ?? '')}" data-option-part="value" />
+                                        <input type="text" class="form-input sb-option-label" placeholder="Label" value="${this._escapeHtml((typeof opt === 'string' ? opt : opt.label) ?? '')}" data-option-part="label" />
                                     </div>
                                     <div class="sb-option-actions">
                                         <button class="btn btn-sm" data-action="move-up" ${i === 0 ? 'disabled' : ''}><span data-icon="chevron-up"></span></button>
@@ -834,10 +813,8 @@ class SchemaBuilder extends Component {
         return html;
     }
 
+    // Delegated on the editor panel, which outlives every render: attached once
     _attachOptionsEditor() {
-        const list = this._refs.editor.querySelector('[data-options-list]');
-        if (!list) return;
-
         // Add option
         this._on(this._refs.editor, 'click', '[data-action="add-option"]', () => {
             const field = this._fields[this._selectedIndex];
@@ -889,6 +866,9 @@ class SchemaBuilder extends Component {
             const index = parseInt(item.dataset.optionIndex);
             const part = e.target.dataset.optionPart;
             const field = this._fields[this._selectedIndex];
+            // An imported blueprint may list plain strings
+            const opt = field.options[index];
+            if (typeof opt !== 'object') field.options[index] = { value: opt, label: opt };
             field.options[index][part] = e.target.value;
             this.updateField(this._selectedIndex, { options: field.options });
         });
@@ -952,13 +932,13 @@ class SchemaBuilder extends Component {
                     showReset: false,
                     onSubmit: async (data) => {
                         // Validate the form
-                        const isValid = this._previewForm.model.validate();
+                        const result = this._previewForm.model.validate();
 
-                        if (isValid === true) {
+                        if (result.valid) {
                             // Show success with submitted data
                             if (typeof Domma !== 'undefined' && Domma.elements && Domma.elements.alert) {
                                 await Domma.elements.alert(
-                                    `<strong>✓ Validation Passed!</strong><br><br>Submitted Data:<br><pre style="text-align: left; margin-top: 10px;">${JSON.stringify(data, null, 2)}</pre>`,
+                                    `<strong>✓ Validation Passed!</strong><br><br>Submitted Data:<br><pre style="text-align: left; margin-top: 10px;">${this._escapeHtml(JSON.stringify(data, null, 2))}</pre>`,
                                     { title: 'Form Submission Test' }
                                 );
                             } else {
@@ -966,13 +946,13 @@ class SchemaBuilder extends Component {
                             }
                         } else {
                             // Show validation errors
-                            const errors = Object.entries(isValid)
-                                .map(([field, error]) => `• ${field}: ${error}`)
+                            const errors = result.errors
+                                .map(({field, error}) => `• ${field}: ${error}`)
                                 .join('\n');
 
                             if (typeof Domma !== 'undefined' && Domma.elements && Domma.elements.alert) {
                                 await Domma.elements.alert(
-                                    `<strong>✗ Validation Failed</strong><br><br>${errors.replace(/\n/g, '<br>')}`,
+                                    `<strong>✗ Validation Failed</strong><br><br>${this._escapeHtml(errors).replace(/\n/g, '<br>')}`,
                                     { title: 'Form Validation Errors' }
                                 );
                             } else {
@@ -1000,7 +980,7 @@ class SchemaBuilder extends Component {
                 updateState();
             } catch (error) {
                 console.error('Preview error:', error);
-                this._refs.previewForm.innerHTML = '<p class="text-danger">Preview error: ' + error.message + '</p>';
+                this._refs.previewForm.innerHTML = '<p class="text-danger">Preview error: ' + this._escapeHtml(error.message) + '</p>';
             }
         }
     }
@@ -1062,6 +1042,7 @@ class SchemaBuilder extends Component {
 
         this._on(this.element, 'input', '.sb-editor [data-prop]', (e) => this._handlePropertyChange(e));
         this._on(this.element, 'change', '.sb-editor [data-prop]', (e) => this._handlePropertyChange(e));
+        this._attachOptionsEditor();
 
         // Preview layout selector
         this._on(this.element, 'change', '.sb-preview-layout', (e) => {
@@ -1069,7 +1050,7 @@ class SchemaBuilder extends Component {
         });
 
         // Keyboard shortcut: Escape to close preview
-        document.addEventListener('keydown', (e) => {
+        this._on(document, 'keydown', null, (e) => {
             if (e.key === 'Escape' && this._refs.previewPanel && this._refs.previewPanel.style.display === 'flex') {
                 this._togglePreview();
             }

@@ -493,3 +493,144 @@ it('round trips ratings and repeated text through a wizard step', () => {
     expect(host.querySelectorAll('[data-repeat] input[type=text]')[1].value).toBe('Jo');
     api.destroy();
 });
+
+describe('Blueprint fixes in forms', () => {
+    const setVal = (name, value) => {
+        const el = form().querySelector(`[name="${name}"]`);
+        el.value = value;
+        el.dispatchEvent(new Event('change', {bubbles: true}));
+    };
+
+    it('reads a null limit as no limit', () => {
+        const f = F.create({n: {type: 'number', min: null, max: null}});
+        f.renderTo(host);
+        expect(form().querySelector('[name=n]').hasAttribute('min')).toBe(false);
+        setVal('n', '5');
+        expect(f.validate()).toBe(true);
+    });
+
+    it('accepts a string pattern, also beside a two-argument validator', () => {
+        const f = F.create({code: {type: 'string', pattern: '^[A-Z]+$', validate: (v, all) => true}});
+        f.renderTo(host);
+        setVal('code', 'ABC');
+        expect(f.validate()).toBe(true);
+        setVal('code', 'abc');
+        expect(f.validate()).toBe(false);
+    });
+
+    it('refuses an unticked required boolean', () => {
+        const f = F.create({agree: {type: 'boolean', required: true, label: 'I agree'}});
+        f.renderTo(host);
+        expect(f.validate()).toBe(false);
+        form().querySelector('[name=agree]').click();
+        expect(f.validate()).toBe(true);
+    });
+
+    it('fails a validator only on false or a string, as the model does', () => {
+        const f = F.create({
+            a: {type: 'string', validate: () => undefined},
+            b: {type: 'string', validate: () => 'too short'},
+            c: {type: 'string', validate: () => false}
+        }, {a: 'x', b: 'x', c: 'x'});
+        f.renderTo(host);
+        expect(f.validate()).toBe(false);
+        expect(f.errors).toEqual({b: 'too short', c: 'Validation failed'});
+    });
+
+    it('refuses blank text for required and a fraction for an integer', () => {
+        const f = F.create({n: {type: 'string', required: true}, q: {type: 'integer'}});
+        f.renderTo(host);
+        setVal('n', '   ');
+        setVal('q', '1.5');
+        expect(f.validate()).toBe(false);
+        expect(Object.keys(f.errors)).toEqual(['n', 'q']);
+    });
+
+    it('keeps a numeric option selected when a wizard step is rendered again', () => {
+        const options = [{value: 1, label: 'One'}, {value: 2, label: 'Two'}];
+        const api = F.wizard(host, {schema: {steps: [
+            {fields: {plan: {type: 'radio', options}, size: {type: 'select', options}, extras: {type: 'checkbox-group', options}}},
+            {fields: STEP_FIELDS}
+        ]}});
+        host.querySelector('input[type=radio][value="2"]').click();
+        setVal('size', '2');
+        host.querySelector('input[type=checkbox][value="1"]').click();
+        host.querySelector('.wizard-next').click();
+        host.querySelector('.wizard-prev').click();
+        expect(host.querySelector('input[type=radio]:checked').value).toBe('2');
+        expect(host.querySelector('select').value).toBe('2');
+        expect(host.querySelector('input[type=checkbox]:checked').value).toBe('1');
+        api.destroy();
+    });
+
+    it('handles a field named after an Object.prototype member', () => {
+        const f = F.create({valueOf: {type: 'string', required: true}});
+        f.renderTo(host);
+        expect(form().querySelector('[name=valueOf]').value).toBe('');
+        setVal('valueOf', 'typed');
+        expect(f.getData().valueOf).toBe('typed');
+        expect(f.validate()).toBe(true);
+    });
+
+    it('reads top-level placeholder, help and disabled', () => {
+        const f = F.create({name: {type: 'string', placeholder: 'Enter your name', help: 'Your legal name', disabled: true}});
+        f.renderTo(host);
+        const input = form().querySelector('[name=name]');
+        expect(input.placeholder).toBe('Enter your name');
+        expect(input.disabled).toBe(true);
+        expect(form().querySelector('.form-helper-text').textContent).toBe('Your legal name');
+    });
+
+    it('getData() follows a required field that was cleared', () => {
+        const f = F.create({name: {type: 'string', required: true}}, {name: 'Bob'});
+        f.renderTo(host);
+        setVal('name', '');
+        expect(f.getData().name).toBe('');
+    });
+
+    it('Finish goes to a step that nextStep() skipped instead of submitting', async () => {
+        let submitted = null;
+        const api = F.wizard(host, {
+            schema: {steps: [{fields: {name: {type: 'string', required: true}}}, {fields: {note: {type: 'string'}}}]},
+            onSubmit: (data) => { submitted = data; }
+        });
+        api.nextStep();
+        host.querySelector('.wizard-submit').click();
+        await Promise.resolve();
+        expect(submitted).toBeNull();
+        expect(api.getCurrentStep()).toBe(0);
+        expect(host.querySelector('.has-error [name=name]')).not.toBeNull();
+
+        setVal('name', 'Ada');
+        host.querySelector('.wizard-next').click();
+        host.querySelector('.wizard-submit').click();
+        await Promise.resolve();
+        expect(submitted).toMatchObject({name: 'Ada'});
+        api.destroy();
+    });
+});
+
+describe('F.crud row buttons', () => {
+    it('answer once, in their own table, and from the icon inside', async () => {
+        const original = {http: Domma.http, confirm: Domma.elements.confirm};
+        const asked = [];
+        Domma.http = {get: async () => ({success: true, data: [{id: 1, name: 'row'}]})};
+        Domma.elements.confirm = async (message) => { asked.push(message); return false; };
+        try {
+            host.innerHTML = '<div id="crud-a"></div><div id="crud-b"></div>';
+            const a = F.crud({schema: {name: {}}, endpoint: '/a', tableSelector: '#crud-a'});
+            const b = F.crud({schema: {name: {}}, endpoint: '/b', tableSelector: '#crud-b'});
+            await a.loadData();
+            await b.loadData();
+            a.bindEvents();
+            b.bindEvents();
+            host.querySelector('#crud-a').innerHTML = '<button class="crud-delete-btn" data-id="1"><svg></svg>Delete</button>';
+            host.querySelector('#crud-a svg').dispatchEvent(new Event('click', {bubbles: true}));
+            await new Promise(resolve => setTimeout(resolve));
+            expect(asked).toHaveLength(1);
+        } finally {
+            Domma.http = original.http;
+            Domma.elements.confirm = original.confirm;
+        }
+    });
+});
