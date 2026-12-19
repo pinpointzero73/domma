@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.16.1",
+      "title": "Blueprint fixes",
+      "description": "<p>Blueprint fixes: safer Schema Builder and CSV export, steadier validation in models and forms, and wizards that check every step.</p>",
+      "date": "2026-12-19"
+    },
+    {
       "year": "v1.16.0",
       "title": "Reactive template upgrades",
       "description": "<p>Domma is now built against domma-reactive 1.4.0. Templates gain optional chaining, nullish defaults and an else block for empty lists, unquoted attributes work as in HTML, and keyed lists reorder with fewer DOM moves.</p>",
@@ -781,5 +787,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.16.0"
+  "latestVersion": "v1.16.1"
 }
