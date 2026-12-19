@@ -1,5 +1,5 @@
-// domma-reactive@1.3.4 declarations, copied by scripts/build-types.mjs - bundled into Domma.
-/*! domma-reactive v1.3.4 | MIT | https://github.com/pinpointzero73/domma-reactive */
+// domma-reactive@1.4.0 declarations, copied by scripts/build-types.mjs - bundled into Domma.
+/*! domma-reactive v1.4.0 | MIT | https://github.com/pinpointzero73/domma-reactive */
 /**
  * Type declarations for domma-reactive.
  *
@@ -29,6 +29,13 @@
  * everything else by reference. +0 and -0 are equal, NaN equals itself.
  */
 export function isEqual(a: unknown, b: unknown): boolean;
+
+/**
+ * Whether a value is an observable, an observable array or a computed - the
+ * things read through `.value`. Recognises one made by another copy of the
+ * library on the same page.
+ */
+export function isReactive(value: unknown): boolean;
 
 // ── The dependency graph ──────────────────────────────────────────────────────
 
