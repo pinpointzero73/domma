@@ -16,14 +16,13 @@
 #   4. two commits, as the make route makes them: `release: X.Y.Z - title`
 #      (notes + bump), then `Build vX.Y.Z` (the kickstart manifest), tagged
 #   5. main and the tag are pushed together (--atomic: both or neither)
-#   6. publish.yml is started for the tag
+#   6. the pushed tag starts publish.yml
 #   7. the GitHub release is created with the notes and all seven assets
 #
-# Steps 6 and 7 are explicit because a tag pushed with this workflow's
-# GITHUB_TOKEN triggers no other workflow - publish.yml, release.yml and the
-# rest never hear about it. publish.yml takes a ref through workflow_dispatch;
-# the release, and the two archives release.yml would have attached, are made
-# here from the build this job already did. publish.yml then opens the re-pin
+# Step 6 needs no step here: the tag is pushed with CROSS_REPO_PAT, and a tag
+# pushed with a personal token triggers publish.yml like any other. Starting
+# it by workflow_dispatch as well ran two publishes of one version, and the
+# loser failed with E409 on every release. publish.yml then opens the re-pin
 # PR in domma-cms once the version is on npm; see repin-downstream.yml.
 #
 # `dry_run` does steps 1-4 and prints what it would push. Nothing leaves the
@@ -55,7 +54,6 @@ concurrency:
 
 permissions:
   contents: write     # push the commits and tag, create the release
-  actions: write      # start publish.yml
 
 jobs:
   release:
@@ -179,12 +177,6 @@ jobs:
         run: |
           git -c http.https://github.com/.extraheader= push --atomic \
             "https://x-access-token:${PAT}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main "v$VERSION"
-
-      - name: Start publish.yml for the tag
-        if: ${{ !inputs.dry_run }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run publish.yml --ref main -f ref="v$VERSION"
 
       # The same release `make release-gh` and release.yml make between them:
       # the curated notes, the five bundles, and the two archives.
