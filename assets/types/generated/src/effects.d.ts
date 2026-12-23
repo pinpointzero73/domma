@@ -218,9 +218,25 @@
  * @property {boolean} [respectMotionPreference] - Honour prefers-reduced-motion (default: true)
  */
 /**
+ * Options for Domma.effects.opening().
+ * @typedef {object} OpeningOptions
+ * @property {'rush'|'typewriter'|'drop'|'aurora'|'curtain'|'gilded'|'moon'|'ripple'} [style] - Opening style (default rush)
+ * @property {string} [text] - Title or accessible logo name. Defaults to container text or document title
+ * @property {string} [logo] - Image URL for a single logo instead of individual letters
+ * @property {string} [fontFamily] - CSS font family for lettering
+ * @property {number} [speed] - Playback multiplier from 0.25 to 4 (default 1)
+ * @property {boolean} [star] - Show the final glint (default true)
+ * @property {string} [skipLabel] - Accessible skip button text
+ * @property {boolean} [autoStart] - Start immediately (default true)
+ * @property {boolean} [respectMotionPreference] - Honour reduced motion (default true)
+ * @property {() => void} [onStart] - Called when the opening appears
+ * @property {() => void} [onComplete] - Called after completion, skip or reduced motion
+ */
+/**
  * The effects module (`Domma.effects`).
  * @typedef {object} Effects
  * @property {typeof breathe} breathe - Sinusoidal floating animation
+ * @property {typeof opening} opening - Animated title or logo reveal
  * @property {typeof pulse} pulse - Pulsing scale animation
  * @property {typeof scribe} scribe - Text animation with configurable granularity (characters, words, or sentences) and action queue
  * @property {typeof reveal} reveal - Scroll-triggered entrance animations using IntersectionObserver
@@ -546,6 +562,7 @@ export function strobe(selector: Selector | null, options?: StrobeOptions): Effe
  * @returns {string[]}
  */
 export function resolvePalette(spec: string | string[]): string[];
+export { opening };
 /**
  * Strobe-lighting presets: name -> option bundle.
  * @type {Record<'club'|'concert'|'police'|'searchlight'|'scanner'|'mood', StrobeOptions>}
@@ -557,6 +574,7 @@ export const STROBE_PRESETS: Record<"club" | "concert" | "police" | "searchlight
  */
 export const EFFECT_PALETTES: Record<string, string[]>;
 declare const _default: {
+    opening: typeof opening;
     breathe: typeof breathe;
     pulse: typeof pulse;
     scribe: typeof scribe;
@@ -1240,6 +1258,55 @@ export type StrobeOptions = {
     respectMotionPreference?: boolean | undefined;
 };
 /**
+ * Options for Domma.effects.opening().
+ */
+export type OpeningOptions = {
+    /**
+     * - Opening style (default rush)
+     */
+    style?: "drop" | "typewriter" | "rush" | "aurora" | "curtain" | "gilded" | "moon" | "ripple" | undefined;
+    /**
+     * - Title or accessible logo name. Defaults to container text or document title
+     */
+    text?: string | undefined;
+    /**
+     * - Image URL for a single logo instead of individual letters
+     */
+    logo?: string | undefined;
+    /**
+     * - CSS font family for lettering
+     */
+    fontFamily?: string | undefined;
+    /**
+     * - Playback multiplier from 0.25 to 4 (default 1)
+     */
+    speed?: number | undefined;
+    /**
+     * - Show the final glint (default true)
+     */
+    star?: boolean | undefined;
+    /**
+     * - Accessible skip button text
+     */
+    skipLabel?: string | undefined;
+    /**
+     * - Start immediately (default true)
+     */
+    autoStart?: boolean | undefined;
+    /**
+     * - Honour reduced motion (default true)
+     */
+    respectMotionPreference?: boolean | undefined;
+    /**
+     * - Called when the opening appears
+     */
+    onStart?: (() => void) | undefined;
+    /**
+     * - Called after completion, skip or reduced motion
+     */
+    onComplete?: (() => void) | undefined;
+};
+/**
  * The effects module (`Domma.effects`).
  */
 export type Effects = {
@@ -1247,6 +1314,10 @@ export type Effects = {
      * - Sinusoidal floating animation
      */
     breathe: typeof breathe;
+    /**
+     * - Animated title or logo reveal
+     */
+    opening: typeof opening;
     /**
      * - Pulsing scale animation
      */
@@ -1292,3 +1363,4 @@ export type Effects = {
      */
     strobe: typeof strobe;
 };
+import { opening } from './opening.js';

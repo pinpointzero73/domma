@@ -1,3 +1,5 @@
+import {opening} from './opening.js';
+export {opening};
 import {drawTickerStrip, advanceTickerStrip} from './ticker-tape-drawing.js';
 import {drawIllustratedButterfly} from './butterfly-drawing.js';
 
@@ -238,9 +240,26 @@ import {drawIllustratedButterfly} from './butterfly-drawing.js';
  */
 
 /**
+ * Options for Domma.effects.opening().
+ * @typedef {object} OpeningOptions
+ * @property {'rush'|'typewriter'|'drop'|'aurora'|'curtain'|'gilded'|'moon'|'ripple'} [style] - Opening style (default rush)
+ * @property {string} [text] - Title or accessible logo name. Defaults to container text or document title
+ * @property {string} [logo] - Image URL for a single logo instead of individual letters
+ * @property {string} [fontFamily] - CSS font family for lettering
+ * @property {number} [speed] - Playback multiplier from 0.25 to 4 (default 1)
+ * @property {boolean} [star] - Show the final glint (default true)
+ * @property {string} [skipLabel] - Accessible skip button text
+ * @property {boolean} [autoStart] - Start immediately (default true)
+ * @property {boolean} [respectMotionPreference] - Honour reduced motion (default true)
+ * @property {() => void} [onStart] - Called when the opening appears
+ * @property {() => void} [onComplete] - Called after completion, skip or reduced motion
+ */
+
+/**
  * The effects module (`Domma.effects`).
  * @typedef {object} Effects
  * @property {typeof breathe} breathe - Sinusoidal floating animation
+ * @property {typeof opening} opening - Animated title or logo reveal
  * @property {typeof pulse} pulse - Pulsing scale animation
  * @property {typeof scribe} scribe - Text animation with configurable granularity (characters, words, or sentences) and action queue
  * @property {typeof reveal} reveal - Scroll-triggered entrance animations using IntersectionObserver
@@ -3112,6 +3131,7 @@ const resolveTickerPalette = resolvePalette;
 // Export as default for module usage
 /** @type {Effects} */
 export default {
+  opening,
   breathe,
   pulse,
   scribe,

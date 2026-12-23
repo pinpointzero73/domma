@@ -963,6 +963,30 @@ Box shadow and elevation utilities for depth and visual hierarchy:
 
 The `Domma.effects` module provides programmatic visual effects and animations for UI elements. All effects support accessibility features like `prefers-reduced-motion` and return control objects for pause/resume/destroy operations.
 
+### `effects.opening(selector, options)`
+
+Play an animated title or logo over a sized container. Pass an element or a selector for one container, or `null` for a full-screen dialog. The original content remains in place. Choose one of the eight openings adapted from Dearly Told.
+
+```javascript
+const intro = Domma.effects.opening('#stage', {text: 'Dearly Told', style: 'rush'});
+// Replay with intro.restart(), or release it with intro.destroy().
+```
+
+| Option | Behaviour |
+| --- | --- |
+| `style` | `rush` (default), `typewriter`, `drop`, `aurora`, `curtain`, `gilded`, `moon` or `ripple` |
+| `text` | Plain text or accessible logo name. Defaults to container text or the document title. |
+| `logo` | Optional image URL. A logo moves as one piece. Use text for individual letter motion. |
+| `fontFamily` | CSS font family for lettering. Defaults to Georgia with a serif fallback. |
+| `speed` | Playback multiplier from 0.25 to 4, default 1. |
+| `star` | Set to false to omit the final glint. |
+| `skipLabel` | Skip button label, default “Skip intro”. |
+| `autoStart` | Set to false to wait for `restart()`. |
+| `respectMotionPreference` | True by default. Reduced motion skips the overlay. |
+| `onStart`, `onComplete` | Completion runs after playback, skip or reduced motion. Stopping, replacing or destroying an effect cancels it silently. |
+
+The control supports `pause()`, `resume()`, `stop()`, `restart()`, `destroy()`, `isRunning()` and `isPaused()`. Starting another opening on the same target replaces the previous one. A missing target or empty title without a logo returns `null`.
+
 ### `effects.breathe(selector, options)`
 
 Creates a sinusoidal vertical floating animation. Elements gently float up and down in a smooth, continuous motion.
