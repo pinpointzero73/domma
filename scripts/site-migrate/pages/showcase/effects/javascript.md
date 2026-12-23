@@ -14,6 +14,18 @@ The effects module provides reusable animation utilities for adding visual polis
 
 [showcase-demo id="showcase/effects/javascript/domma-effects-module" title="Domma.effects Module" /]
 
+## Title openings
+
+Try the eight [Dearly Told](https://dearlytold.online/) openings with your own words. Choose **Rush in** to see the letters catch up with the first one, squeeze together and settle into place. Select the same style to replay it.
+
+[showcase-demo id="showcase/effects/javascript/title-openings" title="Title openings" /]
+
+```javascript
+const intro = Domma.effects.opening('#stage', {text: 'Dearly Told', style: 'rush'});
+```
+
+Use a container with a height or pass `null` for full screen. Set `logo` to an image URL for a single mark, `speed` to adjust the timing or `star: false` to hide the final glint. The effect respects reduced motion and includes a skip button.
+
 ### Available Effects
 
 - **[breathe()](/showcase/effects/breathe)** - Sinusoidal vertical floating animation

@@ -1,0 +1,11 @@
+.opening-lab { display: grid; gap: 1rem; }
+.opening-lab input { width: 100%; margin-top: .35rem; }
+.opening-preview {
+  display: grid; place-items: center; position: relative; overflow: hidden;
+  min-height: clamp(14rem, 34vw, 23rem); border-radius: 1rem;
+  background: radial-gradient(ellipse, #1b3853, #081527); color: #ffe1a0;
+  text-align: center; padding: 1rem; font: 1.4rem Georgia, serif;
+}
+.opening-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
+.opening-options button { border: 1px solid var(--dm-border); }
+.opening-options button[aria-pressed="true"] { background: #185e64; color: white; }
