@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.17.0",
+      "title": "Title openings",
+      "description": "Eight title openings from Dearly Told are now part of Domma: play a word or a logo in a container or full-screen overlay with Domma.effects.opening(), with controls and reduced-motion support.",
+      "date": "2026-12-23"
+    },
+    {
       "year": "v1.16.2",
       "title": "Carousel base styles",
       "description": "Carousels get their clipped overflow and rounded corners back: a broken comment in elements.css had been hiding the base carousel rule.",
@@ -793,5 +799,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.16.2"
+  "latestVersion": "v1.17.0"
 }

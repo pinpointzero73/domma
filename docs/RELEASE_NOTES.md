@@ -1,3 +1,9 @@
+### v1.17.0 - Title openings (2026-12-23)
+
+✨ **Effects**
+
+*   `Domma.effects.opening()` brings eight Dearly Told title animations to containers and full-screen overlays, with custom lettering, logos, playback controls and reduced-motion support.
+
 ### v1.16.2 - Carousel base styles (2026-12-20)
 
 🐛 **Elements**
