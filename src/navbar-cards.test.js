@@ -1,4 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import Domma from './index.js';
 
 describe('Navbar card dropdowns', () => {
@@ -71,5 +73,22 @@ describe('Navbar card dropdowns', () => {
         root.querySelector('.dm-nc-chip').click();
         expect(onItemClick).toHaveBeenCalledWith(items[0].items[1], 1, expect.any(Event), items[0]);
         expect(root.querySelector('.open')).toBeNull();
+    });
+});
+
+// Light mode paints plain dropdown items dark on hover ([data-mode="light"] .navbar-dropdown-item:hover).
+// Card entries keep dark text, so their own hover must outrank that rule at every width (REL-248, REL-264).
+describe('Navbar card hover styles', () => {
+    const css = readFileSync(join(process.cwd(), 'src/css/elements.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const at = css.indexOf('.navbar.dm-nav-cards .dm-nc-card .dm-nc-link:hover,');
+    it('applies at every width, not only inside a media query', () => {
+        expect(at).toBeGreaterThan(-1);
+        const before = css.slice(0, at);
+        expect(before.split('{').length - before.split('}').length).toBe(0);
+    });
+    it('sets a light background and theme text with !important', () => {
+        const body = css.slice(css.indexOf('{', at), css.indexOf('}', at));
+        expect(body).toContain('background: var(--dm-hover-bg) !important');
+        expect(body).toContain('color: var(--dm-text) !important');
     });
 });
