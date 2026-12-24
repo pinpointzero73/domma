@@ -65,7 +65,8 @@ function buildCSSBundle(presetKey, preset) {
       return;
     }
 
-    const fileContent = readFileSync(cssPath, 'utf8');
+    // Bundles sit one level below dist/, so the font URLs climb back up
+    const fileContent = readFileSync(cssPath, 'utf8').replaceAll('url("fonts/', 'url("../fonts/');
 
     // Add section comment
     cssContent += `/* ============================================\n`;
@@ -102,7 +103,8 @@ function buildCompleteBundle() {
       return;
     }
 
-    const fileContent = readFileSync(cssPath, 'utf8');
+    // Bundles sit one level below dist/, so the font URLs climb back up
+    const fileContent = readFileSync(cssPath, 'utf8').replaceAll('url("fonts/', 'url("../fonts/');
 
     cssContent += `/* ============================================\n`;
     cssContent += `   ${cssInfo.name.toUpperCase()}\n`;

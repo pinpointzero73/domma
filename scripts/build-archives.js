@@ -287,10 +287,15 @@ function buildArchive(presetKey, preset) {
         }
       });
 
+      if (preset.cssFiles.includes('domma')) {
+        cpSync(join(rootDir, 'public/dist/fonts'), join(contentDir, 'css/fonts'), {recursive: true});
+      }
+
       // Copy bundled CSS
       const bundleSource = join(rootDir, 'public/dist/bundles', `domma-${presetKey}.css`);
       if (existsSync(bundleSource)) {
-        cpSync(bundleSource, join(contentDir, 'css/domma-bundle.css'));
+        // The bundle sits beside domma.css here, not one level below it as in dist/bundles/
+        writeFileSync(join(contentDir, 'css/domma-bundle.css'), readFileSync(bundleSource, 'utf8').replaceAll('url("../fonts/', 'url("fonts/'));
         console.log(`  ✓ Copied CSS files (${preset.cssFiles.length} individual + 1 bundle)`);
       } else {
         console.warn(`  ⚠ CSS bundle not found: ${bundleSource}`);

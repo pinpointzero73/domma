@@ -3,7 +3,7 @@
  * Builds all CSS files to dist/ with version banners
  */
 
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'fs';
 import {execSync} from 'child_process';
 import {dirname, join} from 'path';
 import {fileURLToPath} from 'url';
@@ -160,3 +160,7 @@ for (const {src, dest, name} of coreCSSFiles) {
         console.warn(`Warning: ${src} not found`);
     }
 }
+
+// Self-hosted fonts: domma.css refers to them as fonts/<family>/<file>.woff2
+cpSync(join(rootDir, 'src/fonts'), join(rootDir, 'public/dist/fonts'), {recursive: true});
+console.log('✓ Copied src/fonts → public/dist/fonts');
