@@ -172,6 +172,23 @@ function copyDist(outDir) {
     });
   }
 
+  // Fonts directory (domma.css loads Roboto from fonts/)
+  const fontsDir = join(SRC_DIST, 'fonts');
+  if (existsSync(fontsDir)) {
+    cpSync(fontsDir, join(outDir, 'fonts'), { recursive: true });
+    for (const name of readdirSync(fontsDir, { recursive: true })) {
+      if (statSync(join(fontsDir, name)).isDirectory()) continue;
+      entries.push({
+        source:   `kickstart-files/dist/fonts/${name}`,
+        path:     `frontend/dist/domma/fonts/${name}`,
+        category: 'dist',
+        required: true,
+        group:    'dist',
+        mode:     'both',
+      });
+    }
+  }
+
   // Themes directory
   const themesDir = join(SRC_DIST, 'themes');
   if (existsSync(themesDir)) {

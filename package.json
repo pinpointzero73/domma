@@ -55,6 +55,7 @@
         "public/dist/domma-flags.esm.js",
         "public/dist/domma-flags.esm.js.map",
         "public/dist/themes/",
+    "public/dist/fonts/",
         "assets/types/",
         "LICENSE",
         "README.md"

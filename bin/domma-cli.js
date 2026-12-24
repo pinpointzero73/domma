@@ -202,6 +202,13 @@ async function handleInit() {
     }
   }
 
+  // Copy fonts folder (domma.css loads Roboto from fonts/)
+  const fontsDir = join(distDir, 'fonts');
+  if (existsSync(fontsDir)) {
+    cpSync(fontsDir, join(frontendDistDir, 'fonts'), {recursive: true});
+    console.log(`  ✓ Copied fonts/`);
+  }
+
   // Copy themes folder
   const themesDir = join(distDir, 'themes');
   const destThemesDir = join(frontendDistDir, 'themes');
