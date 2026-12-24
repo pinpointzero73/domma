@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.17.1",
+      "title": "Self-hosted Roboto",
+      "description": "Domma now carries its own copy of Roboto, so pages look the same but no longer send visitor IPs to Google Fonts.",
+      "date": "2026-12-24"
+    },
+    {
       "year": "v1.17.0",
       "title": "Title openings",
       "description": "Eight title openings from Dearly Told are now part of Domma: play a word or a logo in a container or full-screen overlay with Domma.effects.opening(), with controls and reduced-motion support.",
@@ -799,5 +805,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.17.0"
+  "latestVersion": "v1.17.1"
 }
