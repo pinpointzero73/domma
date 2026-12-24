@@ -1,6 +1,6 @@
 {
-  "version": "1.17.0",
-  "generated": "2026-12-23T12:30:40.211Z",
+  "version": "1.17.1",
+  "generated": "2026-12-24T12:03:58.296Z",
   "spa": [
     {
       "source": "kickstart-files/spa/.claude/memory/MEMORY.md",
@@ -1353,6 +1353,662 @@
     {
       "source": "kickstart-files/dist/domma-syntax.min.js",
       "path": "frontend/dist/domma/domma-syntax.min.js",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/LICENSE",
+      "path": "frontend/dist/domma/fonts/roboto/LICENSE",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-900-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-cyrillic-ext-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-cyrillic-ext-900-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-900-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-greek-ext-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-greek-ext-900-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-900-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-latin-ext-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-latin-ext-900-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-math-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-math-900-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-symbols-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-symbols-900-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-300-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-300-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-300-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-300-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-400-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-400-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-400-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-400-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-500-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-500-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-500-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-500-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-700-italic.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-700-italic.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-700-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-700-normal.woff2",
+      "category": "dist",
+      "required": true,
+      "group": "dist",
+      "mode": "both"
+    },
+    {
+      "source": "kickstart-files/dist/fonts/roboto/roboto-vietnamese-900-normal.woff2",
+      "path": "frontend/dist/domma/fonts/roboto/roboto-vietnamese-900-normal.woff2",
       "category": "dist",
       "required": true,
       "group": "dist",
