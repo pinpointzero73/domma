@@ -1,7 +1,20 @@
 /**
  * Domma Sport Icons
- * Sports, fitness, and athletic icons
+ * Sports, fitness, and pub games
  */
+
+const line = (path) => ({
+    viewBox: '0 0 24 24',
+    path,
+    stroke: 'currentColor',
+    fill: 'none',
+    strokeWidth: 2,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round'
+});
+
+const circle = (x, y, r) =>
+    `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
 
 /** @type {Record<string, import('../../../src/icons.js').IconDefinition>} */
 export const sport = {
@@ -406,5 +419,43 @@ export const sport = {
         strokeWidth: 2,
         strokeLinecap: 'round',
         strokeLinejoin: 'round'
-    }
+    },
+
+    // Cue sports and darts
+    'pool': line(circle(12, 12, 10) + circle(12, 9.5, 2.2) + circle(12, 14.5, 2.8)),
+    'pool-cue': line('M2 19L18 5 5 22z M6 16l2 2 M18 5l3-3' + circle(17, 17, 4)),
+    'pool-table': line('M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2z M3 6l2 2 M21 6l-2 2 M3 18l2-2 M21 18l-2-2 M12 5v2 M12 19v-2 M7 12h.1 M15 12h.1'),
+    'snooker': line('M12 2L2 20h20z M12 10h.1 M10 13.5h.1 M14 13.5h.1 M8 17h.1 M12 17h.1 M16 17h.1'),
+    'billiards': line(circle(12, 7, 4.5) + circle(7, 16, 4.5) + circle(17, 16, 4.5) + 'M6 15h.1 M11 6h.1 M16 15h.1'),
+    'darts': line('M19.8 11A9 9 0 1 1 13 4.2 M15.9 12A5 5 0 1 1 12 8.1 M11 13l6-6V4l4-3v4h2l-3 3h-4'),
+    'dart': line('M2 22l4-4 M5 16l7-6 2 2-6 7z M13 11l4-4 M16 8V5l4-3v3h2l-3 4h-4'),
+    'dartboard': line(circle(12, 12, 10) + circle(12, 12, 6) + 'M12 12h.1 M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3'),
+
+    // Pub and tabletop games
+    'dominoes': line('M7 2h10v20H7z M7 12h10 M10 5h.1 M14 9h.1 M10 15h.1 M12 17h.1 M14 19h.1'),
+    'dice': line('M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3z M8 8h.1 M16 8h.1 M12 12h.1 M8 16h.1 M16 16h.1'),
+    'playing-cards': line('M9 5h12v17H9z M6 19L2 5l10-3 M15 10l3 3.5-3 3.5-3-3.5z'),
+    'poker-chip': line(circle(12, 12, 10) + circle(12, 12, 6) + 'M10 2v4 M14 2v4 M10 18v4 M14 18v4 M2 10h4 M2 14h4 M18 10h4 M18 14h4'),
+    'skittles': line('M5 22q-3-4 0-10 1-2 0-6a2.5 2.5 0 1 1 5 0q-1 4 0 6 3 6 0 10z M6 9h3 M15 13q2-4 1-7a2.5 2.5 0 1 1 5 0q-1 3 0 6 2 5 0 10h-6 M17 9h3'),
+    'table-football': line('M2 6h4 M10 6h12 M2 15h12 M18 15h4 M6 3h4v6l-2 3-2-3z M14 12h4v6l-2 3-2-3z' + circle(6, 19, 2)),
+    'shuffleboard': line('M3 14q9 5 18 0v4q-9 6-18 0z M3 14q0-3 9-3t9 3 M7 7h10 M10 3h4'),
+    'pub-quiz': line('M3 3h18v14H9l-6 5z M9 8a3 2.5 0 1 1 4 2.4q-1 .4-1 1.1 M12 14h.1'),
+    'chess': line('M12 2v6 M9 5h6 M7 17L4 9q4-3 8 1 4-4 8-1l-3 8z M7 17l-2 4h14l-2-4'),
+    'cribbage': line('M3 8h18v13H3z M7 3v9 M13 5v7 M17 12h.1 M7 17h.1 M12 17h.1 M17 17h.1'),
+
+    // Court, field and outdoor sports
+    'badminton': line('M6 13L9 2l13 13-11 3z M6 13l-2 2a3.54 3.54 0 0 0 5 5l2-2 M8 14l5-8 M10 16l8-5'),
+    'squash': line('M3 21l6-6 M7 13C5 7 15-1 20 4s-3 15-9 13z M7 13l4 4' + circle(18, 20, 2)),
+    'american-football': line('M3 21Q0 0 21 3q3 21-18 18z M9 15l6-6 M9 12l3 3 M12 9l3 3 M12 4l8 8 M4 12l8 8'),
+    'ice-hockey': line('M21 2l-8 17q-1 2-3 2H2v-5h8l7-14z M6 16v5 M17 18h5v3h-5z'),
+    'archery': line('M4 3q23 9 0 18l5-9z M3 12h19l-3-3 M22 12l-3 3'),
+    'fencing': line('M3 21l5-5 M5 12q-1 8 7 7 M7 14L22 2 10 17'),
+    'baseball-bat': line('M3 21l5-5 M2 20l2 2 M7 15L17 3a3 3 0 0 1 4 4L9 17z' + circle(18, 18, 3.5)),
+    'cricket-wicket': line('M5 6v16 M12 6v16 M19 6v16 M4 2h6 M14 2h6'),
+    'basketball-hoop': line('M2 13V3h20v10 M8 9V7h8v2 M4 12h16 M6 12l2 10h8l2-10 M7 17h10 M10 12l4 10 M14 12l-4 10'),
+    'golf-ball': line(circle(12, 9, 7) + 'M9 10h.1 M12 12h.1 M15 10h.1 M8 17l4 2 4-2 M12 19v3'),
+    'kayaking': line('M2 12Q12 2 22 12 12 22 2 12z M5 3l14 18 M3 2l3 1 2 3-3-1z M21 22l-3-1-2-3 3 1z'),
+    'sailing': line('M2 16h20l-4 5H6z M11 13V2L3 13z M15 6v7h5z'),
+    'skateboard': line('M2 8q1 4 5 4h10q4 0 5-4' + circle(7, 17, 2) + circle(17, 17, 2)),
+    'finish-flag': line('M4 22V3h16v10H4 M4 8h16 M9 3v10 M15 3v10')
 };
