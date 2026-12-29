@@ -1,3 +1,9 @@
+### v1.17.2 - Sports and pub game icons (2026-12-29)
+
+🎨 **Icons**
+
+*   32 new Sport icons, including pool, snooker, darts, dominoes, pub quiz and table football, so pub and games sites can use Domma's own icon set instead of pictures. The icon showcase lists them with the rest of the Sport group.
+
 ### v1.17.1 - Self-hosted Roboto (2026-12-24)
 
 🔒 **Privacy**

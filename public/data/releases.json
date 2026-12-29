@@ -1,6 +1,12 @@
 {
   "releases": [
     {
+      "year": "v1.17.2",
+      "title": "Sports and pub game icons",
+      "description": "Domma's icon set now covers pub games and more sports: pool, snooker, darts, dominoes, pub quiz, table football and more.",
+      "date": "2026-12-29"
+    },
+    {
       "year": "v1.17.1",
       "title": "Self-hosted Roboto",
       "description": "Domma now carries its own copy of Roboto, so pages look the same but no longer send visitor IPs to Google Fonts.",
@@ -805,5 +811,5 @@
       "date": "2025-12"
     }
   ],
-  "latestVersion": "v1.17.1"
+  "latestVersion": "v1.17.2"
 }
