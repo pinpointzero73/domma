@@ -128,3 +128,25 @@ describe('Seasonal icons - Christmas additions', () => {
     }
   });
 });
+
+describe('Sport icons - pub games and sports', () => {
+  const added = [
+    'pool', 'pool-cue', 'pool-table', 'snooker', 'billiards',
+    'darts', 'dart', 'dartboard', 'dominoes', 'dice',
+    'playing-cards', 'poker-chip', 'skittles', 'table-football', 'shuffleboard',
+    'pub-quiz', 'chess', 'cribbage', 'badminton', 'squash',
+    'american-football', 'ice-hockey', 'archery', 'fencing', 'baseball-bat',
+    'cricket-wicket', 'basketball-hoop', 'golf-ball', 'kayaking', 'sailing',
+    'skateboard', 'finish-flag',
+  ];
+
+  it('lists each icon in Sport and renders it on the 24px grid', () => {
+    const sport = Domma.icons.listCategories().sport.icons;
+    for (const name of added) {
+      expect(sport, name).toContain(name);
+      const svg = Domma.icons.render(name);
+      expect(svg.getAttribute('viewBox'), name).toBe('0 0 24 24');
+      expect(svg.querySelector('path')?.getAttribute('d'), name).toBeTruthy();
+    }
+  });
+});

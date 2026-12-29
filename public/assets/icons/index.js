@@ -139,7 +139,7 @@ export const categories = {
     },
     sport: {
         name: 'Sport',
-        description: 'Sports and fitness',
+        description: 'Sports, pub games and fitness',
         icons: Object.keys(sport)
     },
     buildings: {
