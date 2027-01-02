@@ -82,7 +82,7 @@ This creates:
 - ✅ Complete project structure with sample pages or views
 - ✅ JSON configuration (`domma.config.json`)
 - ✅ Navbar and footer (configured via JSON)
-- ✅ Theme system with all 33 themes
+- ✅ Theme system with 40 built-in themes
 - ✅ npm scripts (`start`, `serve`) in package.json
 - ✅ Development server with live reload
 - ✅ All features ready to use

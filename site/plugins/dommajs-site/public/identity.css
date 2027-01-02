@@ -1,0 +1,40 @@
+/* Domma JS: Dex and connected component icons. Theme tokens keep the site switcher working. */
+body { --djs-amber: #e9b44f; --djs-forest: #17352a; }
+body[class*="-light"] { --djs-amber: #98630c; }
+#site-navbar .navbar-brand-logo { height: 40px; width: auto; max-width: 160px; object-fit: contain; }
+#site-navbar svg[data-icon^="djs-"] { color: var(--dm-primary); padding: .18rem; border-radius: .55rem; background: color-mix(in srgb, var(--djs-amber) 10%, var(--dm-surface)); box-sizing: content-box; flex-shrink: 0; }
+svg[data-icon^="djs-"] > path:first-child { stroke: var(--djs-amber); }
+svg[data-icon^="djs-"] > path:nth-child(2) { stroke: var(--djs-amber); fill: var(--djs-amber); }
+.djs-feature-icon svg, .djs-module-icon svg { color: var(--dm-primary); }
+.djs-hero .dm-card-shine, .djs-cms-band .dm-card-shine { position: relative; }
+.djs-hero .dm-card-shine-band, .djs-cms-band .dm-card-shine-band { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; opacity: 0; background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--djs-amber) 18%, transparent) 42%, rgb(255 255 255 / 34%) 50%, color-mix(in srgb, var(--djs-amber) 18%, transparent) 58%, transparent 70%) no-repeat; background-size: 250% 100%; background-position: 150% 0; }
+.djs-hero .dm-card-shine--hover:hover > .dm-card-shine-band,
+.djs-hero .dm-card-shine--hover:focus-within > .dm-card-shine-band,
+.djs-cms-band .dm-card-shine--hover:hover > .dm-card-shine-band,
+.djs-cms-band .dm-card-shine--hover:focus-within > .dm-card-shine-band { animation: dm-card-shine .9s ease-in-out 1; }
+.djs-welcome { display: flex; align-items: center; gap: clamp(1rem, 4vw, 2.5rem); padding: clamp(1.2rem, 4vw, 2rem); margin: 2rem 0; border: 1px solid color-mix(in srgb, var(--djs-amber) 40%, var(--dm-border)); border-radius: 1rem; background: linear-gradient(115deg, color-mix(in srgb, var(--djs-amber) 9%, var(--dm-surface)), var(--dm-surface)); min-width: 0; }
+.djs-welcome > img { width: 11.25rem; height: auto; flex: 0 0 11.25rem; filter: drop-shadow(0 8px 12px rgb(0 0 0 / 15%)); }
+.djs-welcome > div { min-width: 0; }
+.djs-welcome h2 { margin: .3rem 0 .8rem; }
+.djs-welcome-kicker { margin: 0; color: var(--djs-amber); font-size: .8rem; font-weight: 800; letter-spacing: .13em; }
+.djs-welcome .btn { margin: .4rem .5rem .25rem 0; }
+.djs-cms-band-details { max-width: 45rem; margin: 1.5rem auto; color: var(--dm-text-muted); line-height: 1.7; }
+.djs-cms-stat { position: relative; border-radius: .8rem; padding: 1.25rem .5rem; background: color-mix(in srgb, var(--dm-surface) 75%, transparent); border: 1px solid var(--dm-border); }
+@media (max-width: 600px) { .djs-welcome { flex-direction: column; align-items: flex-start; } .djs-welcome > img { flex-basis: auto; width: 8rem; align-self: center; } }
+@media (max-width: 360px) { #site-navbar .navbar-brand-logo { height: 34px; } #site-navbar .navbar-brand .djs-version { font-size: .6rem; padding: .2rem .3rem; } }
+@media (prefers-reduced-motion: reduce) { .djs-hero .dm-card-shine-band, .djs-cms-band .dm-card-shine-band { animation: none !important; opacity: 0; } }
+html.dm-reduced-motion .djs-hero .dm-card-shine-band, html.dm-reduced-motion .djs-cms-band .dm-card-shine-band { animation: none !important; opacity: 0; }
+
+/* Dex takes the hero's existing logo position, keeping the heading as text. */
+.djs-hero-brand .djs-hero-logo { display: none; }
+.djs-hero-brand::before { content: ""; display: block; width: 120px; height: 120px; flex: 0 0 120px; background: url('/media/dommajs-brand/dex.svg') center / contain no-repeat; }
+@media (max-width: 600px) { .djs-hero-brand { gap: .75rem; } .djs-hero-brand::before { width: 80px; height: 86px; flex-basis: 80px; } }
+
+/* Reserve room for the wordmark, release badge and appearance control on desktop. */
+@media (min-width: 993px) {
+    #site-navbar.dm-nav-cards .navbar-nav { flex-wrap: wrap !important; justify-content: flex-start !important; gap: .2rem !important; }
+    #site-navbar.dm-nav-cards .navbar-nav > li { flex-shrink: 0; }
+    #site-navbar.dm-nav-cards .navbar-nav > li > :is(.navbar-link, .navbar-dropdown-toggle) { font-size: 14px !important; padding-left: .3rem !important; padding-right: .3rem !important; }
+    #site-navbar .navbar-brand { padding: .4rem .55rem !important; gap: .35rem; }
+    #site-navbar .navbar-brand .djs-version { font-size: 10px; padding: .2rem .4rem; }
+}
